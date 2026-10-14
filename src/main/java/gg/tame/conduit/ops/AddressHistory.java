@@ -19,9 +19,11 @@ import java.util.UUID;
  * Which accounts have logged in from which addresses, for {@code /galts}.
  *
  * <p>One record per account and address, with the name last seen under and when. Kept in
- * {@code addresses.txt} beside the configuration and rewritten on each new pairing; a login from an
- * address already on record for that account only refreshes the name and the time, which is not
- * written until the next new pairing. The oldest pairings go once the file holds {@link #LIMIT}, so
+ * {@code addresses.txt} beside the configuration. A new pairing is appended as one line, so a login
+ * never rewrites and fsyncs the whole file; a later line for the same pairing replaces an earlier one
+ * on load, and the file is compacted on load and after {@link #LIMIT} appends. A login from an
+ * address already on record for that account only refreshes the name and the time in memory, which
+ * is written with the next compaction. The oldest pairings go once the file holds {@link #LIMIT}, so
  * a busy network's history stays a file that can be read, not a database.
  */
 public final class AddressHistory {
@@ -35,6 +37,8 @@ public final class AddressHistory {
   private final Path file;
   /** Keyed by account + address, insertion-ordered so the oldest pairing is first. */
   private final Map<String, Seen> records = new LinkedHashMap<>();
+  /** Lines appended since the file was last rewritten whole. */
+  private int appended;
 
   public AddressHistory(Path configDirectory) {
     this.file = configDirectory.resolve(FILE);
@@ -49,7 +53,7 @@ public final class AddressHistory {
     records.remove(key);
     records.put(key, new Seen(account, username, address, System.currentTimeMillis()));
     while (records.size() > LIMIT) records.remove(records.keySet().iterator().next());
-    if (fresh) persist();
+    if (fresh) append(records.get(key));
     return fresh;
   }
 
@@ -90,13 +94,17 @@ public final class AddressHistory {
 
   private void load() {
     if (!Files.isRegularFile(file)) return;
+    int lines = 0;
     try {
       for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+        lines++;
         if (line.isBlank() || line.charAt(0) == '#') continue;
         String[] parts = line.split("\t", -1);
         if (parts.length < 4) continue;
         try {
           UUID account = UUID.fromString(parts[0].toLowerCase(Locale.ROOT));
+          // Appended lines repeat a pairing; the later one wins, and moves to the end as it did live.
+          records.remove(account + "\t" + parts[2]);
           records.put(account + "\t" + parts[2], new Seen(account, parts[1], parts[2], Long.parseLong(parts[3])));
         } catch (IllegalArgumentException malformed) {
           ConduitLog.warn("Ignoring a line in " + FILE + " that could not be read: " + line);
@@ -104,16 +112,38 @@ public final class AddressHistory {
       }
     } catch (IOException unreadable) {
       ConduitLog.warn("Could not read " + file + ", so /galts knows nothing from before this start: " + unreadable.getMessage());
+      return;
     }
+    while (records.size() > LIMIT) records.remove(records.keySet().iterator().next());
+    // The header is one line; anything beyond one per record is repeats or evicted pairings.
+    if (lines > records.size() + 1) persist();
+  }
+
+  private void append(Seen seen) {
+    if (++appended > LIMIT) {
+      persist();
+      return;
+    }
+    try {
+      if (!Files.isRegularFile(file)) {
+        persist();
+        return;
+      }
+      Files.writeString(file, line(seen), StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+    } catch (IOException unwritable) {
+      ConduitLog.warn("Could not write " + file + ": " + unwritable.getMessage());
+    }
+  }
+
+  private static String line(Seen seen) {
+    return seen.account() + "\t" + seen.username() + "\t" + seen.address() + "\t" + seen.lastSeen() + "\n";
   }
 
   private void persist() {
     StringBuilder out = new StringBuilder();
     out.append("# Which accounts logged in from which addresses, for /galts. Written by Conduit.\n");
-    for (Seen seen : records.values()) {
-      out.append(seen.account()).append('\t').append(seen.username()).append('\t')
-          .append(seen.address()).append('\t').append(seen.lastSeen()).append('\n');
-    }
+    for (Seen seen : records.values()) out.append(line(seen));
+    appended = 0;
     try {
       AtomicFiles.write(file, out.toString());
     } catch (IOException unwritable) {

@@ -16,7 +16,10 @@ public final class BotFilter {
   private volatile int effectiveThreshold;
   private volatile int ipv4Prefix = 32;
   private volatile int ipv6Prefix = 64;
-  private final BoundedSourceMap<SourceState> states = new BoundedSourceMap<>(MAX_SOURCES, ignored -> false);
+  private final BoundedSourceMap<SourceState> states = new BoundedSourceMap<>(MAX_SOURCES,
+      // A source still blocked is never evicted: a flood of fresh addresses would otherwise push it
+      // out and let it straight back in. Expired blocks go as any entry does, so this stays bounded.
+      state -> state.blockedUntilNanos != 0 && state.blockedUntilNanos - System.nanoTime() > 0);
 
   public BotFilter(SecuritySettings.BotFilterSettings settings) {
     applySettings(settings);
@@ -114,7 +117,7 @@ public final class BotFilter {
 
   private static final class SourceState {
     private int strikes;
-    private long blockedUntilNanos;
+    private volatile long blockedUntilNanos;
     private long lastStrikeNanos;
     private long lastGoodNanos;
   }

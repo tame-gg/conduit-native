@@ -25,6 +25,7 @@ public final class BungeeCordSubchannelTests {
     getPlayerServerSaysWhereSomeoneIs();
     kickPlayerRawKicksWithTheJsonReason();
     anUntrustedBackendCannotKickAnotherServersPlayer();
+    anUntrustedBackendCannotMessageOrForwardElsewhere();
     System.out.println("BungeeCordSubchannelTests OK");
   }
 
@@ -81,6 +82,40 @@ public final class BungeeCordSubchannelTests {
         require(waitFor(() -> !answers(lobby, "IP").isEmpty(), 10_000), "the backend's own IP question is answered");
         require(answers(lobby, "IPOther").isEmpty(), "but not another player's address");
         require(!waitFor(() -> !client.received(packet -> id(packet) == DISCONNECT_OUT).isEmpty(), 1_000), "and the player was not kicked");
+      }
+    }
+  }
+
+  /**
+   * Forward, ForwardToPlayer and a Message to one player reach other servers too, so a backend not in
+   * messaging.trusted-servers may aim them only at its own players.
+   */
+  private static void anUntrustedBackendCannotMessageOrForwardElsewhere() throws Exception {
+    var messaging = new gg.tame.conduit.config.MessagingSettings(true, java.util.Set.of("hub"));
+    try (NativeApiTests.Backend lobby = new NativeApiTests.Backend("lobby");
+         NativeApiTests.Backend hub = new NativeApiTests.Backend("hub");
+         NativeApiTests.Fixture proxy = new NativeApiTests.Fixture(List.of(lobby, hub), List.of("lobby"), List.of("lobby"), messaging)) {
+      // In this order, so the lobby's test backend sends on near's connection, which stays.
+      try (NativeApiTests.Client far = NativeApiTests.Client.join(proxy.port(), "far")) {
+        require(proxy.recorder.await(gg.tame.conduit.api.event.player.PlayerServerConnectedEvent.class, 1), "far joined");
+        try (NativeApiTests.Client near = NativeApiTests.Client.join(proxy.port(), "near")) {
+          require(proxy.recorder.await(gg.tame.conduit.api.event.player.PlayerServerConnectedEvent.class, 2), "near joined");
+          var farPlayer = proxy.runtime.player("far").orElseThrow();
+          require(proxy.runtime.servers().getServer("hub").orElseThrow().connect(farPlayer).get(15, java.util.concurrent.TimeUnit.SECONDS),
+              "far moved to the hub");
+          lobby.send(NativeApiTests.pluginMessage(NativeApiTests.pluginOut(), "bungeecord:main",
+              write(out -> { out.writeUTF("Message"); out.writeUTF("far"); out.writeUTF("psst"); })));
+          lobby.send(NativeApiTests.pluginMessage(NativeApiTests.pluginOut(), "bungeecord:main",
+              write(out -> { out.writeUTF("ForwardToPlayer"); out.writeUTF("far"); out.writeUTF("test:fwd"); out.writeShort(1); out.writeByte(7); })));
+          lobby.send(NativeApiTests.pluginMessage(NativeApiTests.pluginOut(), "bungeecord:main",
+              write(out -> { out.writeUTF("Forward"); out.writeUTF("ALL"); out.writeUTF("test:fwd"); out.writeShort(1); out.writeByte(7); })));
+          // Last, and allowed: once it arrives, everything sent before it has been handled.
+          lobby.send(NativeApiTests.pluginMessage(NativeApiTests.pluginOut(), "bungeecord:main",
+              write(out -> { out.writeUTF("Message"); out.writeUTF("near"); out.writeUTF("hello"); })));
+          require(near.await(p -> id(p) == NativeApiTests.CHAT_OUT && text(p).contains("hello")), "a message to its own player arrives");
+          require(far.received(p -> id(p) == NativeApiTests.CHAT_OUT && text(p).contains("psst")).isEmpty(), "but not to another server's");
+          require(hub.received(p -> NativeApiTests.channelOf(p).equals("bungeecord:main")).isEmpty(), "and nothing was forwarded to the hub");
+        }
       }
     }
   }

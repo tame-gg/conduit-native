@@ -657,6 +657,9 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       PluginPayloadValidator.validateChannel(decoded.channel());
       PluginPayloadValidator.validatePayload(decoded.data(), configuration.maxFrameBytes());
       if (direction == gg.tame.conduit.api.event.messaging.PluginMessageEvent.Direction.CLIENT_TO_PROXY) {
+        // BungeeCord messaging is the proxy talking to backend plugins; a client sending on it could
+        // forge proxy replies (player lists, IPs, UUIDs) to them. Velocity drops these too.
+        if (gg.tame.conduit.messaging.BungeeCordMessages.isChannel(decoded.channel())) return false;
         modClassifier.observeChannel(decoded.channel());
         var registration = registeredChannels.record(decoded.channel(), decoded.data());
         var outcome = runtime.security().channelGuard().inspect(decoded.channel(), username());
@@ -1011,6 +1014,9 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     for (int index = forced.size() - 1; index >= 0; index--) {
       var server = selector.registry().get(forced.get(index));
       if (server.isEmpty()) continue;
+      // A forced host does not override draining or health: routing.initial would skip such a server,
+      // and a hostname is no reason to send a player to one that cannot or should not take them.
+      if (!selector.isEligible(server.get().name(), protocol.version().number(), modClassifier.family(), false)) continue;
       candidates.removeIf(other -> other.name().equalsIgnoreCase(server.get().name()));
       candidates.addFirst(server.get());
     }
@@ -1075,7 +1081,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
         discard(connection);
         if (connection == null && socket != null) try { socket.close(); } catch (IOException ignored) { }
         last = exception;
-        System.err.println("Backend unavailable: " + server.name() + " (" + exception.getMessage() + ")");
+        gg.tame.conduit.log.ConduitLog.debug("Backend unavailable: " + server.name() + " (" + exception.getMessage() + ")");
         // A client with no Configuration phase is sent this server's Login Success before Conduit
         // runs the server's configuration for it. Once it has one, no other server can be tried: its
         // Login Success would be a second one, which such a client reads as a Play packet.
@@ -1717,7 +1723,12 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       try { chatSession = gg.tame.conduit.protocol.SecureChat.sessionUpdate(packet); } catch (IOException unreadable) { }
       return false;
     }
-    if (clientState.state() == ConnectionState.PLAY && protocol.is(ConnectionState.PLAY, PacketDirection.CLIENT_TO_SERVER, id, PacketKind.PLAY_CHAT_COMMAND)) {
+    // 1.20.5+ split commands in two: a signed one, sent when an argument is signed, has its own id.
+    // It opens with the same command string, so chatCommand reads both; left out, a client got any
+    // signed command past CommandExecuteEvent and proxy dispatch by giving it a message argument.
+    if (clientState.state() == ConnectionState.PLAY
+        && (protocol.is(ConnectionState.PLAY, PacketDirection.CLIENT_TO_SERVER, id, PacketKind.PLAY_CHAT_COMMAND)
+            || protocol.is(ConnectionState.PLAY, PacketDirection.CLIENT_TO_SERVER, id, PacketKind.PLAY_CHAT_COMMAND_SIGNED))) {
       String command = PlayPackets.chatCommand(packet);
       if (protocol.capabilities().legacyPlayChat() && command.startsWith("/")) {
         command = command.substring(1);
@@ -1974,7 +1985,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
         System.out.println("TRACE replayed client information to " + target.server().name() + " in " + replayState);
       }
     } catch (IOException exception) {
-      System.err.println("Could not replay client information to " + target.server().name() + ": " + exception.getMessage());
+      gg.tame.conduit.log.ConduitLog.debug("Could not replay client information to " + target.server().name() + ": " + exception.getMessage());
     }
   }
   /**
@@ -2322,7 +2333,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       gg.tame.conduit.protocol.ProfileTrace.dumpCommandMerge(protocol, packet, merged);
       return merged;
     } catch (IOException exception) {
-      System.err.println("Command tree merge skipped: " + exception);
+      gg.tame.conduit.log.ConduitLog.debug("Command tree merge skipped: " + exception);
       gg.tame.conduit.protocol.ProfileTrace.dumpCommandTree(protocol, packet, exception);
       return packet;
     }
@@ -2641,7 +2652,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
         && runtime.versionGate().settings().strictBackendMatch()) {
       throw new IOException(server.name() + " is not compatible with your Minecraft version.");
     }
-    System.out.println("Client protocol " + clientProtocol + " connecting to " + server.name()
+    gg.tame.conduit.log.ConduitLog.debug("Client protocol " + clientProtocol + " connecting to " + server.name()
         + " advertised as " + targetProtocol + " (no Conduit translator; backend must accept the client protocol).");
   }
   private void emitSelfPlayerInfoIfNeeded() throws IOException {

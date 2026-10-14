@@ -42,6 +42,7 @@ public final class ForcedHostTests {
     aHostTwiceIsRefused();
     theFileIsRead();
     aForcedHostRoutesTheJoin();
+    aDrainedForcedServerIsSkipped();
     System.out.println("ForcedHostTests OK");
   }
 
@@ -147,6 +148,19 @@ public final class ForcedHostTests {
       try (Client plain = Client.join(proxy.port(), "Plain", "play.example.com")) {
         require(NativeApiTests.waitFor(() -> lobby.logins.get() == 1, 10_000), "an unmatched host falls through to routing.initial");
         require(pvp.logins.get() == 1, "and does not reach the forced backend");
+      }
+    }
+  }
+
+  /** A forced host does not send a player to a drained server; routing.initial takes them instead. */
+  private static void aDrainedForcedServerIsSkipped() throws Exception {
+    try (Backend lobby = new Backend("lobby"); Backend pvp = new Backend("pvp");
+         Proxy proxy = new Proxy(List.of(lobby.server(), pvp.server()),
+             Map.of("pvp.example.com", List.of("pvp")))) {
+      require(proxy.proxy.runtime().health().drain("pvp"), "pvp drained");
+      try (Client forced = Client.join(proxy.port(), "Drained", "pvp.example.com")) {
+        require(NativeApiTests.waitFor(() -> lobby.logins.get() == 1, 10_000), "the player goes to the lobby");
+        require(pvp.logins.get() == 0, "and never to the drained forced server");
       }
     }
   }

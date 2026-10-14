@@ -65,18 +65,18 @@ final class SessionSwitch {
           server.address().getHostString(), server.address().getPort());
       String name = engine instanceof gg.tame.conduit.viaversion.ConduitViaTranslator ? "ViaVersion" : "native";
       ProtocolTrace.note("session translation " + session.clientProtocol + "→" + advertised + " TRANSLATED (" + name + ")");
-      System.out.println(gg.tame.conduit.viaversion.ConduitViaDiagnostics.of(
+      gg.tame.conduit.log.ConduitLog.debug(gg.tame.conduit.viaversion.ConduitViaDiagnostics.of(
           session.clientProtocol, advertised, "TRANSLATED", name).render().replace("\n", " | "));
       return new Translation(support, advertised, definition, engine);
     }
     if (support == TranslationSupport.DIRECT) {
       ProtocolTrace.note("session translation " + session.clientProtocol + "→" + session.clientProtocol + " DIRECT");
-      System.out.println(gg.tame.conduit.viaversion.ConduitViaDiagnostics.of(
+      gg.tame.conduit.log.ConduitLog.debug(gg.tame.conduit.viaversion.ConduitViaDiagnostics.of(
           session.clientProtocol, session.clientProtocol, "DIRECT", "identity").render().replace("\n", " | "));
       return new Translation(TranslationSupport.DIRECT, session.clientProtocol, session.protocol, IdentityTranslator.INSTANCE);
     }
     // UNSUPPORTED Via-style backends that accept the client wire protocol.
-    System.out.println(gg.tame.conduit.viaversion.ConduitViaDiagnostics.of(
+    gg.tame.conduit.log.ConduitLog.debug(gg.tame.conduit.viaversion.ConduitViaDiagnostics.of(
         session.clientProtocol, advertised, "UNSUPPORTED", "none").render().replace("\n", " | "));
     return new Translation(TranslationSupport.DIRECT, session.clientProtocol, session.protocol, IdentityTranslator.INSTANCE);
   }
@@ -527,7 +527,7 @@ final class SessionSwitch {
     switch (PlayerSession.handoff(backendState, session.clientState.state())) {
       case FORWARD_CONFIGURATION -> session.writeClient(outbound);
       case FORWARD_PLAY -> session.writeClient(session.maybeMergeCommands(outbound));
-      case DROP -> System.err.println("Dropped backend " + backendState + " packet while client was in " + session.clientState.state());
+      case DROP -> gg.tame.conduit.log.ConduitLog.debug("Dropped backend " + backendState + " packet while client was in " + session.clientState.state());
     }
   }
 }

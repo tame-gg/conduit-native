@@ -8,7 +8,7 @@ $lib = Join-Path $root "lib\via"
 New-Item -ItemType Directory -Force -Path $lib | Out-Null
 
 # Downloads name Conduit's development scripts and nothing else: no user, machine or path.
-$userAgent = "Conduit-Development/1.0.2-SNAPSHOT"
+$userAgent = "Conduit-Development/1.0.3-SNAPSHOT"
 $viaRepo = "https://repo.viaversion.com/everything"
 $maven = "https://repo1.maven.org/maven2"
 
@@ -22,12 +22,12 @@ $sha256 = @{
   "viabackwards-common-5.12.1-20261001.164013-18.jar" = "b6fc7c633575b08cdf8bc0025d08c89d7e95fb36f5c37b91be9c5a677fe9e70a"
   "viarewind-common-4.2.1-20260928.154815-1.jar"     = "5b36197451867ac2006269cc6921f783c8e7f374b8e17581ec3b447b75902518"
   "ViaLegacy-3.1.0.jar"           = "92ae9376c93aee611c891ba576576a0f501dd8d9c94b3b08f2a2e16a2d9c8e27"
-  "netty-common-4.1.118.Final.jar"    = "65cce901ecf0f9d6591cc7750772614ab401a84415dc9aec9da4d046f0f9a77c"
-  "netty-buffer-4.1.118.Final.jar"    = "0eea4e8666a9636a28722661d8ba5fa8564477e75fec6dd2ff3e324e361f8b3c"
-  "netty-transport-4.1.118.Final.jar" = "ab3751e717daef9c8d91e4d74728a48730bd8530b72e2466b222b2ea3fb07db9"
-  "netty-codec-4.1.118.Final.jar"     = "4abd215fd1ed7ce86509d169cc9cbede5042176c265a79b3b70602b017226c3f"
-  "netty-handler-4.1.118.Final.jar"   = "26e3f8a5e859fd62cf3c13dc6d75e4e18879f000a5d0ad7f58f8679675d23dae"
-  "netty-resolver-4.1.118.Final.jar"  = "3170c225972c18b6850d28add60db15bb28d83c4e3d5b686ca220e0bd7273c8a"
+  "netty-common-4.1.125.Final.jar"    = "370e82fb7a020b1d6286148b453c7a5e210259b5616feac7440ff6b7089d3b34"
+  "netty-buffer-4.1.125.Final.jar"    = "d2915bf091552d823cbba91e22349dcea21c8d5cc9f2f9308bf9a9f378ab7c95"
+  "netty-transport-4.1.125.Final.jar" = "808df173a36c6cb715c23276871b28c559e2e66b528ff71de074527dc5d5883f"
+  "netty-codec-4.1.125.Final.jar"     = "78301327e5355c03746abd0af1d59965b6bf23e1c9ac54362adeb64e0ad5263c"
+  "netty-handler-4.1.125.Final.jar"   = "fb88c7a6824ea43401d3f058e98ee317fa74996f985dccc1b80d26e24d81c97f"
+  "netty-resolver-4.1.125.Final.jar"  = "fd051f7c8e7b36aa15ad9ce6017d278137f68675115d8a94a52caeebe534d60b"
   "guava-33.3.1-jre.jar"           = "4bf0e2c5af8e4525c96e8fde17a4f7307f97f8478f11c4c8e35a0e3298ae4e90"
   "failureaccess-1.0.2.jar"        = "8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064"
   "fastutil-8.5.15.jar"            = "cffeb6673bdf1e6e4377d684df2f55ac359cf5cf6df613e05e62deeea500936a"
@@ -62,7 +62,7 @@ $viaVersion = "5.12.1-20261004.065714-26"
 $viaBackwards = "5.12.1-20261001.164013-18"
 $viaRewind = "4.2.1-20260928.154815-1"
 $viaLegacy = "3.1.0"
-$netty = "4.1.118.Final"
+$netty = "4.1.125.Final"
 # One Guava for the whole jar: the Velocity-compatibility layer (fetch-velocity-compat.ps1) and its
 # plugins use this copy too, so it is the newer of the two those sets asked for. Via runs on it.
 $guava = "33.3.1-jre"

@@ -18,7 +18,15 @@ public record AuthenticationSettings(AuthenticationMode mode, String sessionUrl,
   /** Whether the session URL may carry an online-mode check: HTTPS, or a loopback address. */
   public boolean sessionUrlSecure() { return secure(sessionUrl); }
   private static boolean secure(String url) {
-    return url.startsWith("https://") || url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost");
+    // Parsed, not prefix-matched: "http://localhost.evil.example" and "http://127.0.0.1@evil" both
+    // began with an allowed prefix while sending the check in the clear to another host.
+    java.net.URI uri;
+    try { uri = new java.net.URI(url); } catch (java.net.URISyntaxException malformed) { return false; }
+    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+    if (scheme.equals("https")) return uri.getHost() != null;
+    if (!scheme.equals("http") || uri.getRawUserInfo() != null) return false;
+    String host = uri.getHost();
+    return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "[::1]".equals(host) || "::1".equals(host);
   }
   public AuthenticationSettings(AuthenticationMode mode, String sessionUrl, int timeoutMillis) {
     this(mode, sessionUrl, timeoutMillis, false);

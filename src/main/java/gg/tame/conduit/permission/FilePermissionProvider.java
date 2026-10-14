@@ -71,6 +71,9 @@ public final class FilePermissionProvider extends DefaultPermissionProvider {
     }
   }
 
+  /** The [users] keys, names and UUIDs alike, for the offline-mode warning. */
+  public java.util.Set<String> users() { return loaded.users().keySet(); }
+
   /** Whether a file was found, so the doctor and the log can say which provider answers. */
   public boolean active() { return !loaded.groups().isEmpty() || !loaded.users().isEmpty(); }
 

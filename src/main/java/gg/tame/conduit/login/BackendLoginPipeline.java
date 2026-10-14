@@ -153,7 +153,7 @@ public final class BackendLoginPipeline {
         : Byte.toUnsignedInt(request.data()[0]);
     int version = gg.tame.conduit.forwarding.ModernForwardingVersion.answerFor(requested);
     PlayerProfile canonical = AuthenticatedPlayerProfile.require(player);
-    System.out.println("BACKEND LOGIN forwarding=" + forwarder.mode()
+    gg.tame.conduit.log.ConduitLog.debug("Backend login forwarding=" + forwarder.mode()
         + " forwardingVersion=" + version
         + (version == requested ? "" : " (backend reads up to " + requested + ")")
         + " clientProtocol=" + protocol.version().number()

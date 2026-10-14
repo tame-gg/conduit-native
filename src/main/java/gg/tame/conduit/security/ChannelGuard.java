@@ -35,6 +35,8 @@ public final class ChannelGuard {
     // Never treat brand / forwarding-related channels as exploit channels by default.
     if (normalized.equals("minecraft:brand") || normalized.startsWith("velocity:")) return Outcome.ALLOW;
     ChannelAction action = settings.channels().get(normalized);
+    // A channel nobody listed gets the configured default-action, which was parsed and then ignored.
+    if (action == null) action = settings.defaultAction();
     if (action == null) return Outcome.ALLOW;
     if (action == ChannelAction.OFF) return Outcome.ALLOW;
     ConduitMetrics.current().channelGuardAction();

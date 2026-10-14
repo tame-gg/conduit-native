@@ -102,6 +102,14 @@ final class VelocityEnvironment {
     await(events.fire(event), event.getClass().getSimpleName());
     return event;
   }
+  /**
+   * As {@link #fireAndWait}, for the events that gate something: false when the plugins did not
+   * finish in time, and the caller then denies. Their result is still the default "allowed" at that
+   * point, so reading it would let a slow (or deliberately slowed) plugin's check be skipped.
+   */
+  boolean fireInTime(Object event) {
+    return await(events.fire(event), event.getClass().getSimpleName());
+  }
   /** False when the wait ran out; the caller then carries on with the event as the handlers left it. */
   boolean await(CompletableFuture<?> future, String what) {
     try {

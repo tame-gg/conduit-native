@@ -58,6 +58,7 @@ public final class SecureChatApiTests {
     chatSessionsOnTabListEntries();
     signedMessagesThroughAdventure();
     throughALiveProxy();
+    signedCommandsAreSeen();
     System.out.println("SecureChatApiTests OK");
   }
 
@@ -326,6 +327,44 @@ public final class SecureChatApiTests {
       require(deleted.length == 258 && deleted[1] == 0, "by signature");
       require(proxy.runtime.player("Keyed").isPresent(), "and the player is still here");
     }
+  }
+
+  /**
+   * A 1.20.5+ client sends a command with a signed argument as Signed Chat Command, its own packet.
+   * It passed CommandExecuteEvent by; it now raises it, and a cancelled one never reaches the backend.
+   */
+  private static void signedCommandsAreSeen() throws Exception {
+    try (ModernBackend lobby = new ModernBackend(766);
+         Proxy proxy = new Proxy(List.of(lobby.server()), AuthenticationSettings.offline(), null, null, ForwardingMode.NONE, Optional.empty());
+         ModernClient client = ModernClient.open(766, proxy.port(), "Signer")) {
+      client.playing(proxy);
+      proxy.recorder.hook = event -> {
+        if (event instanceof gg.tame.conduit.api.event.command.CommandExecuteEvent command && command.command().startsWith("secret")) {
+          command.setCancelled(true);
+        }
+      };
+      int signedId = lobby.p.id(ConnectionState.PLAY, PacketDirection.CLIENT_TO_SERVER, PacketKind.PLAY_CHAT_COMMAND_SIGNED);
+      for (String line : List.of("secret hidden", "msg Bob hi")) {
+        client.send(packet(signedId, output -> {
+          MinecraftOutput.string(output, line);
+          output.writeLong(1L);                          // timestamp
+          output.writeLong(2L);                          // salt
+          MinecraftOutput.varInt(output, 0);             // argument signatures
+          MinecraftOutput.varInt(output, 0);             // acknowledged offset
+          output.write(new byte[3]);                     // acknowledged, a 20-bit set
+        }));
+      }
+      require(lobby.await(packet -> id(packet) == signedId && commandOf(packet).equals("msg Bob hi")), "an allowed signed command goes on");
+      require(lobby.received(packet -> id(packet) == signedId && commandOf(packet).equals("secret hidden")).isEmpty(),
+          "a cancelled one does not");
+      var seen = proxy.recorder.of(gg.tame.conduit.api.event.command.CommandExecuteEvent.class).stream()
+          .map(gg.tame.conduit.api.event.command.CommandExecuteEvent::originalCommand).toList();
+      require(seen.contains("secret hidden") && seen.contains("msg Bob hi"), "both raised CommandExecuteEvent, got " + seen);
+    }
+  }
+
+  private static String commandOf(byte[] packet) {
+    try { return PlayPackets.chatCommand(packet); } catch (java.io.IOException unreadable) { return ""; }
   }
 
   private interface Body { void write(java.io.DataOutputStream output) throws Exception; }

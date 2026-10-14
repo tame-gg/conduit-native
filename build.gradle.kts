@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "gg.tame.conduit"
-version = "1.0.2-SNAPSHOT"
+version = "1.0.3-SNAPSHOT"
 
 java {
   toolchain.languageVersion.set(JavaLanguageVersion.of(21))
@@ -112,7 +112,7 @@ dependencies {
   implementation("com.viaversion:viabackwards-common:$viaBackwards")
   implementation("com.viaversion:viarewind-common:$viaRewind")
   implementation("net.raphimc:ViaLegacy:$viaLegacy")
-  implementation("io.netty:netty-all:4.1.118.Final")
+  implementation("io.netty:netty-all:4.1.125.Final")
   implementation("com.google.guava:guava:33.3.1-jre")
   implementation("it.unimi.dsi:fastutil:8.5.15")
   // The Velocity plugin runtime is declared in velocityRuntime above, which implementation extends.

@@ -143,9 +143,10 @@ final class VelocityEventBridge {
   @Subscribe public void onConnect(PlayerServerConnectEvent event) {
     if (event.cancelled() || !listening(ServerPreConnectEvent.class)) return;
     VelocityRegisteredServer target = environment.server(event.target());
-    ServerPreConnectEvent connect = environment.fireAndWait(new ServerPreConnectEvent(environment.player(event.player()), target,
-        event.source().map(environment::server).orElse(null)));
-    if (!connect.getResult().isAllowed()) {
+    ServerPreConnectEvent connect = new ServerPreConnectEvent(environment.player(event.player()), target,
+        event.source().map(environment::server).orElse(null));
+    // Timed out: denied, not read as the default "allowed" (so for chat, commands and plugin messages).
+    if (!environment.fireInTime(connect) || !connect.getResult().isAllowed()) {
       event.setCancelled(true);
       return;
     }
@@ -357,8 +358,8 @@ final class VelocityEventBridge {
 
   @Subscribe public void onChat(gg.tame.conduit.api.event.player.PlayerChatEvent event) {
     if (event.cancelled() || !listening(PlayerChatEvent.class)) return;
-    PlayerChatEvent chat = environment.fireAndWait(new PlayerChatEvent(environment.player(event.player()), event.message()));
-    if (!chat.getResult().isAllowed()) event.setCancelled(true);
+    PlayerChatEvent chat = new PlayerChatEvent(environment.player(event.player()), event.message());
+    if (!environment.fireInTime(chat) || !chat.getResult().isAllowed()) event.setCancelled(true);
     else chat.getResult().getMessage().ifPresent(message -> {
       try { event.setMessage(message); }
       catch (IllegalArgumentException refused) {
@@ -369,7 +370,11 @@ final class VelocityEventBridge {
   @Subscribe public void onCommand(gg.tame.conduit.api.event.command.CommandExecuteEvent event) {
     if (event.cancelled() || !listening(CommandExecuteEvent.class)) return;
     var source = event.source() instanceof gg.tame.conduit.api.player.Player player ? environment.player(player) : environment.console;
-    CommandExecuteEvent command = environment.fireAndWait(new CommandExecuteEvent(source, event.command()));
+    CommandExecuteEvent command = new CommandExecuteEvent(source, event.command());
+    if (!environment.fireInTime(command)) {
+      event.setCancelled(true);
+      return;
+    }
     CommandExecuteEvent.CommandResult result = command.getResult();
     // A forward is not "allowed" in Velocity's terms (the proxy is not to run it), so it is read first.
     result.getCommand().ifPresent(event::setCommand);
@@ -383,10 +388,10 @@ final class VelocityEventBridge {
     var connection = player.getCurrentServer().orElse(null);
     if (connection == null) return;
     boolean fromClient = event.direction() == gg.tame.conduit.api.event.messaging.PluginMessageEvent.Direction.CLIENT_TO_PROXY;
-    PluginMessageEvent message = environment.fireAndWait(fromClient
+    PluginMessageEvent message = fromClient
         ? new PluginMessageEvent(player, connection, channel, event.data())
-        : new PluginMessageEvent(connection, player, channel, event.data()));
-    if (!message.getResult().isAllowed()) event.setCancelled(true);
+        : new PluginMessageEvent(connection, player, channel, event.data());
+    if (!environment.fireInTime(message) || !message.getResult().isAllowed()) event.setCancelled(true);
   }
 
   /**

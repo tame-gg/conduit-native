@@ -521,8 +521,11 @@ public final class NativeApiTests {
         require(proxy.recorder.await(PlayerServerConnectedEvent.class, 1), "joined");
         Player player = proxy.runtime.player("messenger").orElseThrow();
         client.send(pluginMessage(PLUGIN_IN, "test:drop", new byte[] {1}));
+        // Sent before test:keep, so it would have arrived first had it been forwarded.
+        client.send(pluginMessage(PLUGIN_IN, "bungeecord:main", new byte[] {0, 2, 'I', 'P'}));
         client.send(pluginMessage(PLUGIN_IN, "test:keep", new byte[] {2}));
         require(lobby.await(p -> channel(p).equals("test:keep")), "a plugin message nobody cancels is forwarded");
+        require(lobby.received(p -> channel(p).equals("bungeecord:main")).isEmpty(), "a client's bungeecord:main is not");
         require(lobby.received(p -> channel(p).equals("test:drop")).isEmpty(), "a cancelled one is not");
 
         lobby.send(pluginMessage(PLUGIN_OUT, "test:down-drop", new byte[] {3}));

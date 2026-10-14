@@ -39,9 +39,9 @@ public final class HandshakeClassifier {
 
   public void restore(ModLoaderFamily cached, FmlAddressMarkers.MarkerKind cachedMarker) {
     if (cached != null && cached != ModLoaderFamily.UNKNOWN) promote(cached);
-    if (cachedMarker != null && cachedMarker != FmlAddressMarkers.MarkerKind.NONE && marker == FmlAddressMarkers.MarkerKind.NONE) {
-      marker = cachedMarker;
-    }
+    // The marker is never taken from the cache. It is what this client's own handshake said, and
+    // the cache is keyed by address: a vanilla client behind the same NAT as a Forge one would
+    // otherwise be announced to the backend as Forge and sent an FML handshake it cannot answer.
   }
 
   public void observeBrand(String brand) {

@@ -77,8 +77,11 @@ public final class ProxyProtocol {
       throw new IOException("unsupported PROXY v1 family " + parts[0]);
     }
     try {
-      return java.util.Optional.of(new InetSocketAddress(literalAddress(parts[1]),
-          Integer.parseInt(parts[3])));
+      int port = Integer.parseInt(parts[3]);
+      // InetSocketAddress would throw IllegalArgumentException, which is not the IOException a
+      // malformed header is reported as.
+      if (port < 0 || port > 65535) throw new IOException("malformed PROXY v1 port " + parts[3]);
+      return java.util.Optional.of(new InetSocketAddress(literalAddress(parts[1]), port));
     } catch (NumberFormatException malformed) {
       throw new IOException("malformed PROXY v1 port", malformed);
     }
@@ -116,8 +119,21 @@ public final class ProxyProtocol {
   private static InetAddress literalAddress(String text) throws IOException {
     // A literal, never a name: getByName would resolve anything else, putting a DNS round trip
     // on the accept path, driven by whatever sent the header.
-    boolean literal = !text.isEmpty() && text.chars().allMatch(
-        c -> c == '.' || c == ':' || Character.digit(c, 16) >= 0);
+    // Hex digits alone ("cafe", "deadbeef") or a quad out of range ("1.2.3.999") are a host name
+    // to getByName, so IPv4 is parsed here and only text with a colon -- which getByName reads as
+    // an IPv6 literal and never looks up -- is left to it.
+    if (text.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
+      String[] octets = text.split("\\.");
+      byte[] bytes = new byte[4];
+      for (int i = 0; i < 4; i++) {
+        int octet = Integer.parseInt(octets[i]);
+        if (octet > 255) throw new IOException("malformed PROXY v1 address " + text);
+        bytes[i] = (byte) octet;
+      }
+      return InetAddress.getByAddress(bytes);
+    }
+    boolean literal = text.indexOf(':') >= 0
+        && text.chars().allMatch(c -> c == '.' || c == ':' || Character.digit(c, 16) >= 0);
     if (!literal) throw new IOException("malformed PROXY v1 address " + text);
     InetAddress parsed = InetAddress.getByName(text);
     if (!(parsed instanceof Inet4Address) && !(parsed instanceof Inet6Address)) {

@@ -85,7 +85,7 @@ public final class PlayerInfoUpdate {
       if (input.available() != 0) throw new IOException(input.available() + " trailing bytes after " + count + " entries");
       return substituted ? bytes.toByteArray() : packet;
     } catch (IOException | RuntimeException exception) {
-      System.err.println("player-info rewrite skipped, backend packet forwarded unchanged: " + exception.getMessage());
+      gg.tame.conduit.log.ConduitLog.debug("player-info rewrite skipped, backend packet forwarded unchanged: " + exception.getMessage());
       return packet;
     }
   }

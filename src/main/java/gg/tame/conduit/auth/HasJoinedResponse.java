@@ -93,7 +93,24 @@ public final class HasJoinedResponse {
         if (current == '"') return builder.toString();
         if (current == '\\') {
           char escaped = take();
-          builder.append(switch (escaped) { case '"' -> '"'; case '\\' -> '\\'; case '/' -> '/'; case 'n' -> '\n'; case 't' -> '\t'; default -> escaped; });
+          // Every JSON escape: a four-digit unicode escape used to come out as its "u" and digits.
+          if (escaped == 'u') {
+            if (index + 4 > text.length()) throw new IllegalStateException("truncated JSON");
+            int code = 0;
+            for (int i = 0; i < 4; i++) {
+              int digit = Character.digit(text.charAt(index + i), 16);
+              if (digit < 0) throw new IllegalStateException("bad unicode escape");
+              code = code * 16 + digit;
+            }
+            builder.append((char) code);
+            index += 4;
+            continue;
+          }
+          builder.append(switch (escaped) {
+            case '"' -> '"'; case '\\' -> '\\'; case '/' -> '/'; case 'n' -> '\n'; case 't' -> '\t';
+            case 'b' -> '\b'; case 'f' -> '\f'; case 'r' -> '\r';
+            default -> throw new IllegalStateException("bad escape " + escaped);
+          });
         } else builder.append(current);
       }
     }

@@ -69,7 +69,7 @@ public final class ViaUpdater {
     return override.endsWith("/") ? override.substring(0, override.length() - 1) : override.strip();
   }
   /** Names Conduit and nothing else: no user, no machine, no path. */
-  private static final String USER_AGENT = "Conduit/1.0.2 (+https://github.com/tame-gg/conduit-native)";
+  private static final String USER_AGENT = "Conduit/1.0.3 (+https://github.com/tame-gg/conduit-native)";
   /** Where a superseded set is moved to, rather than deleted. */
   private static final String SUPERSEDED = "superseded";
 
@@ -218,12 +218,17 @@ public final class ViaUpdater {
     return release == null || ViaArtifacts.compare(snapshot, release) > 0 ? snapshot : release;
   }
 
-  /** The first {@code <name>} in a document the repository wrote, or null. No parser: these are version strings. */
-  private static String element(String xml, String name) {
+  /**
+   * The first {@code <name>} in a document the repository wrote, or null. No parser: these are version
+   * strings, and anything else is null too. Every value read here goes into a URL and a file name in
+   * lib/via, so "../" or a slash from a compromised or spoofed repository must never get that far.
+   */
+  public static String element(String xml, String name) {
     int open = xml.indexOf("<" + name + ">");
     int close = xml.indexOf("</" + name + ">", open + 1);
     if (open < 0 || close < 0) return null;
-    return xml.substring(open + name.length() + 2, close).strip();
+    String value = xml.substring(open + name.length() + 2, close).strip();
+    return value.matches("[A-Za-z0-9._-]+") && !value.contains("..") ? value : null;
   }
 
   /**

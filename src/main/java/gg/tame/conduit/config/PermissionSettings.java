@@ -22,6 +22,14 @@ public record PermissionSettings(Set<String> operators) {
         .collect(Collectors.toUnmodifiableSet());
   }
 
+  /** How many of these entries are names rather than UUIDs: in offline mode, what any client can claim. */
+  public static long names(java.util.Collection<String> entries) {
+    return entries.stream().filter(entry -> {
+      try { java.util.UUID.fromString(entry); return false; }
+      catch (IllegalArgumentException name) { return true; }
+    }).count();
+  }
+
   public static PermissionSettings defaults() { return new PermissionSettings(Set.of()); }
 
   /** Whether this name or account is an operator. */

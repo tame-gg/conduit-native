@@ -484,10 +484,16 @@ public final class VelocityCompatTests {
           }
           @Subscribe public void command(CommandExecuteEvent event) {
             if (event.getCommand().startsWith("blocked")) event.setResult(CommandExecuteEvent.CommandResult.denied());
+            if (event.getCommand().startsWith("slowcmd")) {
+              try { Thread.sleep(2_000); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            }
           }
           @Subscribe public void chat(PlayerChatEvent event) {
             signal("chat:" + event.getMessage());
             if (event.getMessage().equals("forbidden")) event.setResult(PlayerChatEvent.ChatResult.denied());
+            if (event.getMessage().equals("slowchat")) {
+              try { Thread.sleep(2_000); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            }
           }
           @Subscribe public void disconnect(DisconnectEvent event) {
             signal("disconnect:" + event.getPlayer().getUsername() + ":" + event.getLoginStatus());
@@ -693,6 +699,20 @@ public final class VelocityCompatTests {
           alice.chat("/notblocked");
           awaitIn(backends, "lobby:chat:/notblocked");
           require(!backends.contains("lobby:chat:/blocked"), "a denied command reached the backend: " + backends);
+
+          // A command or chat line no plugin finished deciding on is withheld, not let through on its
+          // default "allowed" result.
+          System.setProperty("conduit.velocity.waitMillis", "300");
+          try {
+            alice.chat("/slowcmd");
+            alice.chat("slowchat");
+            alice.chat("/afterslow");
+            awaitIn(backends, "lobby:chat:/afterslow");
+          } finally {
+            System.clearProperty("conduit.velocity.waitMillis");
+          }
+          require(!backends.contains("lobby:chat:/slowcmd") && !backends.contains("lobby:chat:slowchat"),
+              "an undecided command or chat line reached the backend: " + backends);
 
           // Unsupported calls say so; Conduit's internals are out of reach.
           alice.chat("/vtest unsupported");

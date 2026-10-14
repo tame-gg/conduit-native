@@ -93,6 +93,14 @@ public final class Protocol404To477Translator implements ProtocolTranslator {
    * for the life of the session.
    */
   private final Map<Integer, String> entityNames = new HashMap<>();
+  /**
+   * Keeps both entity maps bounded, as the 393-to-765 translator does: a backend that spawns without
+   * ever destroying would otherwise grow them for the life of the connection. Entities respawn cheaply.
+   */
+  private void boundEntities() {
+    if (livingEntities.size() > 8192) livingEntities.clear();
+    if (entityNames.size() > 8192) entityNames.clear();
+  }
   private int lastViewDistance = 10;
   private boolean viewDistanceSent;
   /**
@@ -189,6 +197,7 @@ public final class Protocol404To477Translator implements ProtocolTranslator {
         // spawn packet — its id comes from Join Game. Without this it is treated
         // as a plain Entity, its own metadata is shifted by the wrong amount, and
         // the client dies casting one of its fields the first time it ticks.
+        boundEntities();
         livingEntities.add(join.entityId());
         entityNames.put(join.entityId(), "minecraft:player");
         yield new TranslationResult.Translated(join);
@@ -340,6 +349,7 @@ public final class Protocol404To477Translator implements ProtocolTranslator {
         // trailing metadata still has to cross.
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(body))) {
           int entityId = MinecraftInput.varInt(in);
+          boundEntities();
           livingEntities.add(entityId);
           entityNames.put(entityId, "minecraft:player");
           byte[] fixed = in.readNBytes(2 * 8 + 3 * 8 + 2);  // uuid, x,y,z, yaw, pitch
@@ -520,6 +530,7 @@ public final class Protocol404To477Translator implements ProtocolTranslator {
         // variant in objectData, so a named 1.14 minecart has to be split again.
         if (outType == 10) outData = LegacyObjectTypes.objectDataForName(name);
       }
+      boundEntities();
       entityNames.put(entityId, name);
 
       ByteArrayOutputStream buffer = new ByteArrayOutputStream(body.length + 4);
@@ -552,6 +563,7 @@ public final class Protocol404To477Translator implements ProtocolTranslator {
       int type = MinecraftInput.varInt(in);
       var mapped = EntityTypeMaps.translateRegistry(fromProtocol, toProtocol, type);
       if (mapped.isEmpty()) return null;
+      boundEntities();
       livingEntities.add(entityId);
       EntityTypeMaps.registryName(fromProtocol, type).ifPresent(name -> entityNames.put(entityId, name));
       byte[] fixed = in.readNBytes(3 * 8 + 3 + 3 * 2);  // x,y,z, yaw,pitch,headPitch, velocity

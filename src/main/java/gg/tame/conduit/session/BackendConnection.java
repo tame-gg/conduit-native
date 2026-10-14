@@ -66,7 +66,10 @@ public final class BackendConnection implements AutoCloseable {
   public static void handshake(Socket socket, Handshake clientHandshake, BackendServer server, PlayerProfile player,
                                FmlAddressMarkers.MarkerKind clientMarker, ModLoaderFamily clientFamily,
                                PlayerInfoForwarder forwarder, InetAddress client) throws IOException {
-    String host = server.address().getHostString();
+    // The host the client asked for, without its FML marker (the marker is re-added below), as the
+    // first connection's handshake sends it. The backend's own address told a backend that routes by
+    // virtual host, or a plugin reading it, something different on every switch.
+    String host = FmlAddressMarkers.parse(clientHandshake.requestedHost()).cleanHost();
     boolean wantsForge = server.accepts(ModLoaderFamily.FORGE) && !server.supportedModLoaders().isEmpty()
         && server.supportedModLoaders().contains(ModLoaderFamily.FORGE)
         && !server.supportedModLoaders().contains(ModLoaderFamily.VANILLA);

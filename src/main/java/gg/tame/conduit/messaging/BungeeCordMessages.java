@@ -62,9 +62,14 @@ public final class BungeeCordMessages {
    */
   private final java.util.concurrent.atomic.AtomicLong handled = new java.util.concurrent.atomic.AtomicLong();
 
-  /** The subchannels that act on players other than the one whose connection carried the message. */
+  /**
+   * The subchannels that act on players other than the one whose connection carried the message.
+   * {@code Forward} is here because it moves data to other backends, whichever server it names.
+   * {@code ForwardToPlayer} and a {@code Message} to one player are not, since aimed at the sender's
+   * own server they reach nothing new; they are checked against the target's server instead.
+   */
   private static final java.util.Set<String> REACHES_OTHERS =
-      java.util.Set.of("ConnectOther", "IPOther", "KickPlayer", "KickPlayerRaw", "UUIDOther");
+      java.util.Set.of("ConnectOther", "IPOther", "KickPlayer", "KickPlayerRaw", "UUIDOther", "Forward");
 
   public BungeeCordMessages(ConduitRuntime runtime) { this.runtime = runtime; }
 
@@ -201,7 +206,8 @@ public final class BungeeCordMessages {
             }
             for (var player : runtime.players().all()) player.sendMessage(text);
           } else {
-            player(who).ifPresent(target -> target.sendMessage(text));
+            player(who).filter(target -> reachable(trusted, from, target, subchannel, channel))
+                .ifPresent(target -> target.sendMessage(text));
           }
         }
         case "KickPlayer" -> {
@@ -221,7 +227,7 @@ public final class BungeeCordMessages {
         }
         case "ForwardToPlayer" -> {
           String who = in.readUTF();
-          Optional<Player> target = player(who);
+          Optional<Player> target = player(who).filter(found -> reachable(trusted, from, found, subchannel, channel));
           // Read the body whether or not the player is here, so a miss cannot desynchronise nothing;
           // the stream is a fresh one per message, but reading it keeps the two paths the same shape.
           String forwardChannel = in.readUTF();
@@ -266,6 +272,19 @@ public final class BungeeCordMessages {
     ConduitLog.info("A backend plugin asked to move " + player.username() + " to '"
         + backend.get().name() + "'. If they do not arrive, check that server with /conduit health.");
     tracked.transferTo(backend.get().name());
+  }
+
+  /**
+   * Whether a backend may reach {@code target}: always on its own server, elsewhere only when the
+   * operator listed it in messaging.trusted-servers. A refusal is logged, as the set-wide one is.
+   */
+  private static boolean reachable(boolean trusted, String from, Player target, String subchannel, String channel) {
+    if (trusted) return true;
+    var server = target.currentServer();
+    if (server.isPresent() && server.name().equalsIgnoreCase(from)) return true;
+    ConduitLog.warn("'" + from + "' sent " + subchannel + " on " + channel + " to a player on another server, which"
+        + " is refused: it is not in messaging.trusted-servers.");
+    return false;
   }
 
   /**

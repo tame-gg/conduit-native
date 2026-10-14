@@ -65,6 +65,20 @@ public final class ConduitRuntime implements ConduitProxy, AutoCloseable {
   public gg.tame.conduit.ops.Mutes mutes() { return mutes; }
   public gg.tame.conduit.ops.AddressHistory addresses() { return addresses; }
   /**
+   * In offline mode a name is whatever a client says it is, so an operator or a permissions.toml
+   * user given by name can be taken by anyone who types it. Not refused -- a LAN network may mean
+   * it -- but said at start and on reload, where the operator will see it.
+   */
+  private void warnNamedPermissions(ConduitConfiguration config) {
+    if (config.authentication().mode() != gg.tame.conduit.config.AuthenticationMode.OFFLINE) return;
+    long named = gg.tame.conduit.config.PermissionSettings.names(config.ops().permissions().operators())
+        + gg.tame.conduit.config.PermissionSettings.names(filePermissions.users());
+    if (named > 0) {
+      gg.tame.conduit.log.ConduitLog.warn(named + " operator or permissions.toml user(s) are given by name while"
+          + " authentication.mode is offline, where any client can claim any name. Use UUIDs instead.");
+    }
+  }
+  /**
    * What answers until a plugin installs a provider: {@code permissions.toml} beside the
    * configuration when there is one, else the operators list. The file is read again on reload.
    */
@@ -108,6 +122,7 @@ public final class ConduitRuntime implements ConduitProxy, AutoCloseable {
     this.addresses = new gg.tame.conduit.ops.AddressHistory(this.configDirectory);
     this.mutes = new gg.tame.conduit.ops.Mutes(this.configDirectory);
     filePermissions.reload(this.configDirectory);
+    warnNamedPermissions(configuration);
     this.versionGate = new VersionGate(configuration.versions());
     this.gracefulShutdown = new GracefulShutdown(configuration.shutdown());
     this.security = new SecurityService(configuration.security());
@@ -416,6 +431,7 @@ public final class ConduitRuntime implements ConduitProxy, AutoCloseable {
       gg.tame.conduit.ops.Alerts.configure(next.ops().metrics().alertWebhook());
       live.add("alerts.*");
       filePermissions.reload(configDirectory);
+      warnNamedPermissions(next);
       live.add("permissions.toml");
       // Read from the configuration at every login, the same way.
       live.add("forced-hosts.*");
