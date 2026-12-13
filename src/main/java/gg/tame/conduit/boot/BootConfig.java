@@ -22,6 +22,8 @@ import java.util.List;
 public record BootConfig(boolean viaUpdates, boolean checkOnly, int timeoutMs, int checkIntervalHours) {
   /** Matches UpdateSettings.DEFAULT_VIA. */
   private static final boolean DEFAULT_VIA = true;
+  /** Matches UpdateSettings.DEFAULT_CHECK_ONLY. */
+  private static final boolean DEFAULT_CHECK_ONLY = true;
   /** Matches UpdateSettings.DEFAULT_TIMEOUT_MS. */
   private static final int DEFAULT_TIMEOUT_MS = 5000;
   /**
@@ -35,7 +37,7 @@ public record BootConfig(boolean viaUpdates, boolean checkOnly, int timeoutMs, i
   private static final int DEFAULT_CHECK_INTERVAL_HOURS = 1;
 
   public static BootConfig defaults() {
-    return new BootConfig(DEFAULT_VIA, false, DEFAULT_TIMEOUT_MS, DEFAULT_CHECK_INTERVAL_HOURS);
+    return new BootConfig(DEFAULT_VIA, DEFAULT_CHECK_ONLY, DEFAULT_TIMEOUT_MS, DEFAULT_CHECK_INTERVAL_HOURS);
   }
 
   /**
@@ -57,7 +59,7 @@ public record BootConfig(boolean viaUpdates, boolean checkOnly, int timeoutMs, i
       return withOverride(defaults());
     }
     boolean via = DEFAULT_VIA;
-    boolean checkOnly = false;
+    boolean checkOnly = DEFAULT_CHECK_ONLY;
     int timeoutMs = DEFAULT_TIMEOUT_MS;
     int checkIntervalHours = DEFAULT_CHECK_INTERVAL_HOURS;
     String section = "";

@@ -121,6 +121,7 @@ public final class OpsExtrasTests {
     gg.tame.conduit.config.ConfigBootstrap.ensure(file, true);
     ConduitConfiguration defaults = ConfigurationLoader.load(file);
     require(defaults.ops().updates().conduit(), "the release notice is on by default");
+    require(defaults.ops().updates().checkOnly(), "a newer Via is reported, not installed, by default");
     require(defaults.ops().security().attackMode().autoTripPerSecond() == 0 && !defaults.ops().security().attackMode().knownSourcesOnly(),
         "automatic attack mode is off by default");
     Files.writeString(file, Files.readString(file) + "\n[security.attack-mode]\nauto-trip-per-second = 250\nknown-sources-only = true\n[updates]\nconduit = false\n");

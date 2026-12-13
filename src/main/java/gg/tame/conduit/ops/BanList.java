@@ -286,7 +286,9 @@ public final class BanList {
    */
   private synchronized void audit(String line) {
     try {
-      Files.writeString(audit, java.time.Instant.now().toString() + " " + line + System.lineSeparator(),
+      // One entry, one line: a reason or name with a line break in it would otherwise write lines of
+      // its own into the history disputes are settled from.
+      Files.writeString(audit, java.time.Instant.now().toString() + " " + escape(line).replace("\r", "\\r") + System.lineSeparator(),
           StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
     } catch (IOException unwritable) {
       ConduitLog.warn("Could not append to " + audit + ": " + unwritable.getMessage());

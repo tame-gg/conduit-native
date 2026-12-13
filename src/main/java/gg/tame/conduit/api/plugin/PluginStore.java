@@ -7,7 +7,6 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -60,13 +59,23 @@ public final class PluginStore {
     try {
       StringWriter out = new StringWriter();
       values.store(out, null);
-      Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
       Files.createDirectories(file.getParent());
-      Files.writeString(temporary, out.toString(), StandardCharsets.UTF_8);
+      // Forced to disk before the rename, as every other file Conduit keeps is: without it a power
+      // loss after the rename could leave the store empty.
+      // (The API compiles on its own, so this cannot borrow the proxy's AtomicFiles.)
+      Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+      try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(temporary,
+          java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+          java.nio.file.StandardOpenOption.WRITE)) {
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.wrap(out.toString().getBytes(StandardCharsets.UTF_8));
+        while (bytes.hasRemaining()) channel.write(bytes);
+        channel.force(true);
+      }
       try {
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
       } catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
       }
     } catch (IOException unwritable) {
       throw new java.io.UncheckedIOException("cannot write " + file, unwritable);

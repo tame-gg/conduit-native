@@ -28,6 +28,17 @@ public final class LoginPipeline {
     if (player == null) throw new IllegalStateException("Login Start has not arrived");
     this.player = this.account = AuthenticatedPlayerProfile.freeze(player, authenticated);
   }
+  /**
+   * Offline mode: the identity is the one derived from the name, whatever UUID the client sent. A
+   * 1.19.1-1.20.1 client's Login Start carries a UUID of its own choosing, and keeping it let anyone
+   * log in as any account's UUID -- an account ban's, or a staff member's on a backend that keys
+   * permissions by UUID. Called only when nobody checked the session.
+   */
+  public void useOfflineIdentity() {
+    PlayerProfile claimed = player();
+    this.player = this.account = new PlayerProfile(LoginStart.offlineUuid(claimed.username()), claimed.username(),
+        java.util.List.of(), false);
+  }
   /** A GameProfileRequestEvent's replacement: what the player is from now on. The account stays what it was. */
   public void replace(PlayerProfile replacement) {
     player();

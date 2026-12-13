@@ -197,25 +197,17 @@ public final class ViaUpdater {
   }
 
   /**
-   * The newer of the artifact's {@code <release>} and its latest snapshot build, the snapshot only
-   * while it is in {@code major}; null when neither is listed.
+   * The artifact's newest {@code <release>}, or null when none is listed. {@code major} is kept for
+   * the caller's sake; a release in another line is reported by the caller, not taken.
    */
   private static String newest(HttpClient client, String artifact, int major, int timeoutMs)
       throws IOException, InterruptedException {
     String xml = text(client, REPOSITORY + "/" + ViaArtifacts.metadataPath(artifact), timeoutMs);
     String release = element(xml, "release");
     if (release != null && !ViaArtifacts.isRelease(release)) release = null;
-    String latest = element(xml, "latest");
-    if (latest == null || !latest.endsWith("-SNAPSHOT") || ViaArtifacts.major(latest) != major) return release;
-    // The jar of a snapshot is named by its build, which only the snapshot's own metadata says.
-    String line = latest.substring(0, latest.length() - "-SNAPSHOT".length());
-    String snapshotXml = text(client, REPOSITORY + "/" + ViaArtifacts.GROUPS.get(artifact) + "/" + artifact
-        + "/" + latest + "/maven-metadata.xml", timeoutMs);
-    String timestamp = element(snapshotXml, "timestamp");
-    String build = element(snapshotXml, "buildNumber");
-    if (timestamp == null || build == null) return release;
-    String snapshot = line + "-" + timestamp + "-" + build;
-    return release == null || ViaArtifacts.compare(snapshot, release) > 0 ? snapshot : release;
+    // Snapshots are never taken: they are unreviewed builds, and a checksum from the same repository
+    // is all that would stand between one and the proxy's class path.
+    return release;
   }
 
   /**

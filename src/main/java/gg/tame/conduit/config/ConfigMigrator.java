@@ -100,7 +100,7 @@ public final class ConfigMigrator {
         entry("modded.log-mod-handshakes", "log-mod-handshakes = false")));
     appendMissingSection(appendix, present, added, "updates", List.of(
         entry("updates.via", "via = " + UpdateSettings.DEFAULT_VIA),
-        entry("updates.check-only", "check-only = false"),
+        entry("updates.check-only", "check-only = " + UpdateSettings.DEFAULT_CHECK_ONLY),
         entry("updates.timeout-ms", "timeout-ms = " + UpdateSettings.DEFAULT_TIMEOUT_MS),
         entry("updates.conduit", "conduit = " + UpdateSettings.DEFAULT_CONDUIT)));
     if (!present.contains("ops.schema-version")) {

@@ -15,6 +15,12 @@ package gg.tame.conduit.config;
  */
 public record UpdateSettings(boolean via, boolean checkOnly, int timeoutMs, int checkIntervalHours, boolean conduit) {
   public static final boolean DEFAULT_VIA = true;
+  /**
+   * Whether a newer Via is only reported rather than installed. True by default: a release past the
+   * pinned one is checked only against a checksum from the same repository, which proves nothing
+   * about who published it, and the jar runs inside the proxy. Installing it is an operator's call.
+   */
+  public static final boolean DEFAULT_CHECK_ONLY = true;
   /** Whether a newer Conduit release on GitHub is mentioned in the log. It is only ever mentioned. */
   public static final boolean DEFAULT_CONDUIT = true;
   public static final int DEFAULT_TIMEOUT_MS = 5000;
@@ -43,6 +49,6 @@ public record UpdateSettings(boolean via, boolean checkOnly, int timeoutMs, int 
   }
 
   public static UpdateSettings defaults() {
-    return new UpdateSettings(DEFAULT_VIA, false, DEFAULT_TIMEOUT_MS, DEFAULT_CHECK_INTERVAL_HOURS, DEFAULT_CONDUIT);
+    return new UpdateSettings(DEFAULT_VIA, DEFAULT_CHECK_ONLY, DEFAULT_TIMEOUT_MS, DEFAULT_CHECK_INTERVAL_HOURS, DEFAULT_CONDUIT);
   }
 }

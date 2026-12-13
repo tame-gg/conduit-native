@@ -353,7 +353,7 @@ public final class ConfigurationLoader {
   private static UpdateSettings updates(Map<String, String> values) {
     return new UpdateSettings(
         optionalBoolean(values, "updates.via", UpdateSettings.DEFAULT_VIA),
-        optionalBoolean(values, "updates.check-only", false),
+        optionalBoolean(values, "updates.check-only", UpdateSettings.DEFAULT_CHECK_ONLY),
         optionalInteger(values, "updates.timeout-ms", UpdateSettings.DEFAULT_TIMEOUT_MS),
         optionalInteger(values, "updates.via-check-interval-hours", UpdateSettings.DEFAULT_CHECK_INTERVAL_HOURS),
         optionalBoolean(values, "updates.conduit", UpdateSettings.DEFAULT_CONDUIT));

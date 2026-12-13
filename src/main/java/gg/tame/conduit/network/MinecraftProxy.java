@@ -373,6 +373,8 @@ public final class MinecraftProxy implements AutoCloseable {
           try { transport.write(LoginDisconnect.encode(protocol, "Failed to verify username!")); } catch (IOException ignored) { }
           throw new IOException(exception.getMessage(), exception);
         }
+      } else {
+        pipeline.useOfflineIdentity();
       }
       // What PlayerPreLoginEvent's listeners asked the client, now that the proxy's own exchange with it
       // is done: answered before anything else is decided, so later listeners can go by the answers.
