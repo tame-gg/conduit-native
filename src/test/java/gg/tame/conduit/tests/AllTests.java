@@ -432,7 +432,8 @@ public final class AllTests {
             try (DataInputStream payload = new DataInputStream(new ByteArrayInputStream(signed))) {
               require(MinecraftInput.varInt(payload) == 1, "version");
               MinecraftInput.string(payload, 255);
-              require(new UUID(payload.readLong(), payload.readLong()).equals(new UUID(0, 0)), "uuid");
+              // Offline: the name's UUID is forwarded, never the one the client put in Login Start.
+              require(new UUID(payload.readLong(), payload.readLong()).equals(gg.tame.conduit.login.LoginStart.offlineUuid("playr")), "uuid");
               require(MinecraftInput.string(payload, 16).equals("playr"), "username");
             }
           }

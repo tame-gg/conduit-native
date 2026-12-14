@@ -85,7 +85,9 @@ public final class AddressHistory {
     for (Seen seen : records.values()) {
       if (!matched.contains(seen.account())) continue;
       Seen known = others.get(seen.account());
-      if (known == null || known.lastSeen() < seen.lastSeen()) others.put(seen.account(), seen);
+      // <=, not <: records are in the order they happened, so on a tie (two logins in one
+      // millisecond) the later one is the newer, and its name is the one to show.
+      if (known == null || known.lastSeen() <= seen.lastSeen()) others.put(seen.account(), seen);
     }
     List<Seen> out = new ArrayList<>(others.values());
     out.sort((left, right) -> Long.compare(right.lastSeen(), left.lastSeen()));

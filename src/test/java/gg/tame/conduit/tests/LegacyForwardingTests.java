@@ -109,8 +109,9 @@ final class LegacyForwardingTests {
       }
       require(captured[0] != null, "backend saw no login handshake");
       Handshake seen = Handshake.decode(captured[0]);
-      // Offline mode keeps the UUID the 1.20.4 Login Start claimed, here all zeros.
-      require(seen.requestedHost().equals("local\0" + "127.0.0.1\0" + "0".repeat(32)), "backend host: " + printable(seen.requestedHost()));
+      // Offline mode forwards the name's UUID, not the all-zero one the 1.20.4 Login Start claimed.
+      String offline = gg.tame.conduit.login.LoginStart.offlineUuid("playr").toString().replace("-", "");
+      require(seen.requestedHost().equals("local\0" + "127.0.0.1\0" + offline), "backend host: " + printable(seen.requestedHost()));
       require(seen.protocolVersion() == 765 && seen.requestedPort() == 25565 && seen.nextState() == 2, "rest of the handshake kept");
     }
   }
