@@ -13,7 +13,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $outDir = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $repo $Out }
 $classes = Join-Path $repo "out"
 $lib = Join-Path $repo "lib"
-$version = "1.0.3"
+$version = "1.0.4"
 
 if (-not $SkipBuild) {
   Write-Host "building and testing..."

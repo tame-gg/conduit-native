@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "gg.tame.conduit"
-version = "1.0.3-SNAPSHOT"
+version = "1.0.4-SNAPSHOT"
 
 java {
   toolchain.languageVersion.set(JavaLanguageVersion.of(21))
