@@ -4,6 +4,10 @@ package gg.tame.conduit.protocol;
 public enum PacketKind {
   HANDSHAKE, STATUS_REQUEST, STATUS_PING, LOGIN_START, LOGIN_SUCCESS, LOGIN_DISCONNECT,
   LOGIN_ENCRYPTION_REQUEST, LOGIN_ENCRYPTION_RESPONSE, LOGIN_SET_COMPRESSION, LOGIN_PLUGIN_REQUEST, LOGIN_PLUGIN_RESPONSE,
+  /** 26.4+: tells the client to switch encryption on, in a login that has agreed on keys. */
+  LOGIN_APPLY_OPTIONS,
+  /** 26.4+: the client's answer to Apply Options, the last plaintext packet of its login. */
+  LOGIN_OPTIONS_APPLIED,
   LOGIN_ACKNOWLEDGED, CONFIGURATION_FINISH, CONFIGURATION_PLUGIN_MESSAGE, CONFIGURATION_KNOWN_PACKS, CONFIGURATION_REGISTRY, CONFIGURATION_RESET_CHAT,
   CONFIGURATION_DISCONNECT, CONFIGURATION_KEEP_ALIVE,
   /** 1.20.2 only: the single Resource Pack Send, as in Play. 1.20.3 replaced it with Push and Pop. */
@@ -14,7 +18,10 @@ public enum PacketKind {
   CONFIGURATION_RESOURCE_PACK_POP,
   /** The client's answer to a resource pack; from 1.20.3 it names the pack. */
   CONFIGURATION_RESOURCE_PACK_STATUS,
-  /** Sends the client to another host (1.20.5+): host string, then port VarInt, in both states. */
+  /**
+   * Sends the client to another host (1.20.5+): host string, then port VarInt, in both states. 26.4
+   * adds a map of string properties, which the client passes on in its next handshake.
+   */
   CONFIGURATION_TRANSFER, PLAY_TRANSFER,
   /** 1.20.5+: a cookie for the client to keep, a key and at most 5 KiB, in both states. */
   CONFIGURATION_STORE_COOKIE, PLAY_STORE_COOKIE,

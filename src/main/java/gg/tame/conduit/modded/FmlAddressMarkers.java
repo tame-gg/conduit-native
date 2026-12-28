@@ -33,6 +33,7 @@ public final class FmlAddressMarkers {
    */
   public static ParsedHost parse(String requestedHost) {
     if (requestedHost == null) throw new IllegalArgumentException("handshake host is null");
+    requestedHost = withoutProperties(requestedHost);
     int first = requestedHost.indexOf('\0');
     if (first < 0) return new ParsedHost(requestedHost, MarkerKind.NONE, ModLoaderFamily.UNKNOWN);
     String[] parts = requestedHost.substring(first + 1).split("\0", -1);
@@ -42,6 +43,14 @@ public final class FmlAddressMarkers {
       if (!parts[i].isEmpty()) throw new IllegalArgumentException("handshake host contains unexpected NUL data");
     }
     return new ParsedHost(requestedHost.substring(0, first), marker, ModLoaderFamily.FORGE);
+  }
+
+  /** The host field without the {@code ?key=value&...} a transferred 26.4+ client adds, whichever side of a marker it is on. */
+  private static String withoutProperties(String host) {
+    int query = host.indexOf('?');
+    if (query < 0) return host;
+    int marker = host.indexOf('\0', query);
+    return marker < 0 ? host.substring(0, query) : host.substring(0, query) + host.substring(marker);
   }
 
   private static MarkerKind tokenKind(String token) {

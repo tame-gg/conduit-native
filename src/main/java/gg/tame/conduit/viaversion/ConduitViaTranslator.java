@@ -92,6 +92,11 @@ public final class ConduitViaTranslator implements ProtocolTranslator, AutoClose
     return session.drainAheadOfResult();
   }
 
+  /** Serverbound packets Via sent while handling the last serverbound packet, which go before it. */
+  public List<byte[]> drainAheadOfServerbound() {
+    return session.drainAheadOfServerbound();
+  }
+
   @Override
   public List<byte[]> drainToBackend() {
     return session.drainToBackend();

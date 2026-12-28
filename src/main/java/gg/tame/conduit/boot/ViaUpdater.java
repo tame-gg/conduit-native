@@ -22,9 +22,9 @@ import java.util.Map;
  * Looks for a newer ViaVersion release and puts it in {@code lib/via} for the bootstrap to prefer.
  *
  * <p>Via adds support for each new Minecraft release long before a Conduit release can, and this is
- * how an operator gets that without waiting: Via 5.12.0 registers Minecraft 26.3, which the Via inside
- * the jar does not. Conduit compiles and its whole translation suite passes against 5.12.0, so moving
- * within a version line is a supported thing to do rather than a gamble.
+ * how an operator gets that without waiting: Via 5.13.2 registers Minecraft 26.4 and 26.4.1, which the
+ * 5.12 builds Conduit was pinned to before it do not. Conduit's translation suite has passed against
+ * each of them, so moving within a version line is a supported thing to do rather than a gamble.
  *
  * <p><strong>Nothing here may fail a start.</strong> A repository that is down, a proxy that blocks
  * it, a disk that is full and a checksum that does not match all end the same way: a line in the log

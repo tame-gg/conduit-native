@@ -24,9 +24,9 @@ repositories {
   maven("https://repo.papermc.io/repository/maven-public")
 }
 
-val viaVersion = "5.12.1-20261004.065714-26"
-val viaBackwards = "5.12.1-20261001.164013-18"
-val viaRewind = "4.2.1-20260928.154815-1"
+val viaVersion = "5.13.2"
+val viaBackwards = "5.13.2"
+val viaRewind = "4.2.1"
 val viaLegacy = "3.1.0"
 val velocityVersion = "3.4.0"
 

@@ -63,20 +63,20 @@ GPLv3 text) and, under source/, the Corresponding Source for Conduit. See
 docs/LICENSING_VIA.md.
 
 GPL-3.0-or-later (text in LICENSE)
-  viaversion-common 5.11.0       Copyright (C) 2016-2026 ViaVersion and contributors
-                                 https://github.com/ViaVersion/ViaVersion/tree/5.11.0
+  viaversion-common 5.13.2       Copyright (C) 2016-2026 ViaVersion and contributors
+                                 https://github.com/ViaVersion/ViaVersion/tree/5.13.2
                                  (the jar also contains the MIT api classes, and it shades, under
                                  com/viaversion/viaversion/libs/: Gson, SnakeYAML and fastutil,
                                  all Apache-2.0, and ViaNBT and MCStructs, both MIT)
-  viabackwards-common 5.11.0     Copyright (C) 2016-2026 ViaVersion and contributors
-                                 https://github.com/ViaVersion/ViaBackwards/tree/5.11.0
-  viarewind-common 4.1.3         Copyright (C) 2018-2026 ViaVersion and contributors
-                                 https://github.com/ViaVersion/ViaRewind/tree/4.1.3
-  ViaLegacy 3.0.16               Copyright (C) 2020-2026 RK_01/RaphiMC and contributors
-                                 https://github.com/ViaVersion/ViaLegacy/tree/v3.0.16
+  viabackwards-common 5.13.2     Copyright (C) 2016-2026 ViaVersion and contributors
+                                 https://github.com/ViaVersion/ViaBackwards/tree/5.13.2
+  viarewind-common 4.2.1         Copyright (C) 2018-2026 ViaVersion and contributors
+                                 https://github.com/ViaVersion/ViaRewind/tree/4.2.1
+  ViaLegacy 3.1.0                Copyright (C) 2020-2026 RK_01/RaphiMC and contributors
+                                 https://github.com/ViaVersion/ViaLegacy/tree/v3.1.0
 
 MIT (text in section 3)
-  viaversion-api 5.11.0          Copyright (C) 2016-2026 ViaVersion and contributors
+  viaversion-api 5.13.2          Copyright (C) 2016-2026 ViaVersion and contributors
                                  (the api/ directory of ViaVersion; scripts only)
   ViaNBT (shaded by Via)         Copyright (C) 2013-2017 Steveice10,
                                  Copyright (C) 2021-2024 ViaVersion and contributors

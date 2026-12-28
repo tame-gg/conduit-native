@@ -52,6 +52,13 @@ public final class ConduitViaSession implements AutoCloseable {
   private final ConcurrentLinkedQueue<byte[]> aheadOfResult = new ConcurrentLinkedQueue<>();
   private volatile boolean transformingClientbound;
   private final ConcurrentLinkedQueue<byte[]> extrasToBackend = new ConcurrentLinkedQueue<>();
+  /**
+   * The same for the other direction: what Via sent the backend while a serverbound packet was being
+   * transformed. A 26.4 backend is owed a list of the client's mods, which Via sends for an older
+   * client on its Finish Configuration; written after that packet, it reached the backend in Play.
+   */
+  private final ConcurrentLinkedQueue<byte[]> aheadOfServerbound = new ConcurrentLinkedQueue<>();
+  private volatile boolean transformingServerbound;
   private final int clientProtocol;
   private volatile int backendProtocol;
 
@@ -96,7 +103,7 @@ public final class ConduitViaSession implements AutoCloseable {
               if (buf.isReadable()) {
                 byte[] copy = new byte[buf.readableBytes()];
                 buf.getBytes(buf.readerIndex(), copy);
-                via.extrasToBackend.offer(copy);
+                (via.transformingServerbound ? via.aheadOfServerbound : via.extrasToBackend).offer(copy);
               }
             }
           } catch (Exception cancelledOrFailed) {
@@ -162,6 +169,7 @@ public final class ConduitViaSession implements AutoCloseable {
       session.extrasToClient.clear();
       session.aheadOfResult.clear();
       session.extrasToBackend.clear();
+      session.aheadOfServerbound.clear();
       while (channel.readOutbound() != null) {
         // drain
       }
@@ -267,7 +275,13 @@ public final class ConduitViaSession implements AutoCloseable {
     try {
       buf.writeBytes(packet);
       if (serverbound) {
-        connection.transformServerbound(buf, CancelDecoderException::generate);
+        // Sends Via schedules instead run in drainEmbeddedOutbound, after this, and follow the result.
+        transformingServerbound = true;
+        try {
+          connection.transformServerbound(buf, CancelDecoderException::generate);
+        } finally {
+          transformingServerbound = false;
+        }
       } else {
         transformingClientbound = true;
         try {
@@ -351,8 +365,16 @@ public final class ConduitViaSession implements AutoCloseable {
     return drain(aheadOfResult);
   }
 
+  /** Everything still queued for the backend, what Via sent ahead of a result first. */
   public List<byte[]> drainToBackend() {
-    return drain(extrasToBackend);
+    List<byte[]> packets = drain(aheadOfServerbound);
+    packets.addAll(drain(extrasToBackend));
+    return packets;
+  }
+
+  /** Serverbound packets Via sent while transforming the last serverbound packet; they precede it. */
+  public List<byte[]> drainAheadOfServerbound() {
+    return drain(aheadOfServerbound);
   }
 
   private static List<byte[]> drain(ConcurrentLinkedQueue<byte[]> queue) {

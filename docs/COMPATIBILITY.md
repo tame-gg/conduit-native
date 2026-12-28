@@ -1,4 +1,4 @@
-# Conduit compatibility matrix (Minecraft 1.13 - 26.3)
+# Conduit compatibility matrix (Minecraft 1.13 - 26.4.1)
 
 Generated from the live registries, not hand-maintained: every row is what
 `CompatibilityRegistry.resolve(client, backend)` would tell a real session.
@@ -25,7 +25,10 @@ below marked "Via enabled" are therefore the default behaviour, not an opt-in.
 | modern → 1.7.6 (Via+Legacy) | TRANSLATED | UNTESTED — ViaLegacy not loaded; not shown to be required |
 | 777 (26.3) → 777 | DIRECT | DIRECT_VERIFIED (scripted) — protocol-777 probe through Conduit to two official 26.3 servers: login, configuration, Join Game, dimension change, `/server` switch |
 | 776 (26.2) → 777 (Via 5.12.0) | TRANSLATED | scripted 26.2 probe, same two servers, same steps, carried by `Protocol26_3To26_2`; no real-client run yet |
-| any other pair with 26.3 on either side | Via | whatever Via 5.12.0 reports a path for; not run |
+| 778 (26.4) → 778, 779 (26.4.1) → 779 | DIRECT | DIRECT_VERIFIED (scripted) — a probe driving Mojang's own client network, key-exchange and packet classes, through Conduit to two official servers of each release: login online (against a stand-in session service) and offline, compression on and off, configuration, Join Game, command tree, dimension change, `/server` switch |
+| 778 → 777 → 776 → 779 → 778 and 779 → 778 → 776 → 777, by `/server` (Via 5.13.2) | TRANSLATED | the same probe, one official server of each release: join, command tree and dimension change on each; no real-client run yet |
+| 777 → 778 → 779 → 777 → 778, by `/server` (Via 5.13.2) | TRANSLATED | the same probe built on Mojang's 26.3 classes; no real-client run yet |
+| any other pair with 26.3, 26.4 or 26.4.1 on either side | Via | whatever Via 5.13.2 reports a path for; not run |
 
 ## Real-client matrix (Via engine, target 1.7.6 → 26.2)
 
@@ -559,13 +562,13 @@ Known gaps:
 
 - **Protocol 485 (1.14.2)** has no codec - no published packet data to derive
   from. It stays a catalog entry.
-- **Protocol 776 (26.2)**, **777 (26.3)** and **763 (1.20.1)** have thin tables (38,
-  38 and 21 packets). 26.x has no published packet data, so they cannot be
-  enriched by derivation the way the rest of the range was; 776's and 777's ids
-  were checked against Mojang's own packet report for each release. Both name the Play Keep
-  Alive (26.2 with 26.1's ids, 1.20.1 with minecraft-data's), since without it
-  `Player.ping()` was -1 for the whole session; `PlayerLatencyTests` checks
-  every codec for it.
+- **Protocol 776 (26.2)**, **777 (26.3)**, **778 (26.4)**, **779 (26.4.1)** and
+  **763 (1.20.1)** have thin tables (77, 77, 79, 79 and 45 packets). 26.x has no
+  published packet data, so they cannot be enriched by derivation the way the
+  rest of the range was; the ids of 776 to 779 were checked against Mojang's own
+  packet report for each release. All name the Play Keep Alive (26.2 with 26.1's
+  ids, 1.20.1 with minecraft-data's), since without it `Player.ping()` was -1 for
+  the whole session; `PlayerLatencyTests` checks every codec for it.
 - **393 and 404 have verified pairings.** Codec status for 404 remains
   `DERIVED` (inherited packet ids); the *pairing* axes are
   `DIRECT_VERIFIED` / `TRANSLATED_VERIFIED`.
@@ -623,8 +626,10 @@ Known gaps:
 | 773 | 1.21.10 | V1_21 | DERIVED | 84 | yes | DIRECT/PARTIAL | published packet ids for 1.21.10; capabilities inherited from 1.21.8 (derived from 1.21.8) |
 | 774 | 1.21.11 | V1_21 | DERIVED | 84 | yes | DIRECT/PARTIAL | published packet ids for 1.21.11; capabilities inherited from 1.21.10 (derived from 1.21.10) |
 | 775 | 26.1 | V26 | DERIVED | 84 | yes | DIRECT/PARTIAL | published packet ids for 26.1; capabilities inherited from 1.21.11 (derived from 1.21.11) |
-| 776 | 26.2 | V26 | DECLARED | 38 | yes | DIRECT/FULL | authored packet table |
-| 777 | 26.3 | V26 | DECLARED | 38 | yes | DIRECT/FULL | Mojang packet report for 26.3 (derived from 26.2) |
+| 776 | 26.2 | V26 | DECLARED | 77 | yes | DIRECT/FULL | authored packet table |
+| 777 | 26.3 | V26 | DECLARED | 77 | yes | DIRECT/FULL | Mojang packet report for 26.3 (derived from 26.2) |
+| 778 | 26.4 | V26 | DECLARED | 79 | yes | DIRECT/FULL | Mojang packet report for 26.4 (derived from 26.3) |
+| 779 | 26.4.1 | V26 | DECLARED | 79 | yes | DIRECT/FULL | Mojang packet report for 26.4.1 (derived from 26.4) |
 
 ### Registered translators (ordered pairs)
 

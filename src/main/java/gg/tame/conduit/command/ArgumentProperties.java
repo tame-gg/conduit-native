@@ -11,6 +11,11 @@ import java.io.IOException;
 /** 1.20.1/1.20.4 argument-node property payloads keyed by numeric parser id. */
 public final class ArgumentProperties {
   private ArgumentProperties() {}
+  /**
+   * 26.4's {@code pattern}: a regular expression, then optionally the component shown when it does
+   * not match. Not an id any release writes; {@link ParserIds#canonical} answers with it.
+   */
+  static final int PATTERN = 1000;
 
   /**
    * The 1.19+ id for a pre-1.19 parser identifier, so one property reader serves both wire forms.
@@ -44,6 +49,20 @@ public final class ArgumentProperties {
       case 6, 29 -> output.writeByte(input.readByte());
       case 40 -> output.writeInt(input.readInt());
       case 41, 42, 43, 44 -> MinecraftOutput.string(output, MinecraftInput.string(input, 32767));
+      case PATTERN -> {
+        MinecraftOutput.string(output, MinecraftInput.string(input, 32767));
+        boolean message = input.readBoolean();
+        output.writeBoolean(message);
+        if (message) {
+          // The component is NBT with no length ahead of it, so it is read once to find its end.
+          int before = input.available();
+          input.mark(before);
+          gg.tame.conduit.protocol.text.ComponentCodec.nbtToJson(input);
+          int length = before - input.available();
+          input.reset();
+          output.write(input.readNBytes(length));
+        }
+      }
       default -> { }
     }
     return bytes.toByteArray();

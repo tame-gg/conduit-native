@@ -58,6 +58,23 @@ public final class ProtocolEras {
   // What a text component can say, by release. The component's shape in JSON and NBT is the same
   // in every release that has both; these are the fields and forms that came and went.
 
+  /**
+   * First protocol whose login agrees on X25519 session keys instead of sending an RSA-encrypted
+   * secret (26.4), and whose encryption and compression start when the client confirms them rather
+   * than with the packet that announces them. Login Success ends with a byte saying which of the
+   * two the client is about to confirm by acknowledging it.
+   */
+  public static final int KEY_EXCHANGE_FROM = 778;
+
+  /** Whether this protocol's login agrees on keys and confirms its connection options (26.4). */
+  public static boolean loginOptions(int protocol) { return protocol >= KEY_EXCHANGE_FROM; }
+
+  /** First protocol whose Transfer ends with a map of string properties (26.4). */
+  public static final int TRANSFER_PROPERTIES_FROM = 778;
+
+  /** Whether this protocol's Transfer ends with a map of string properties. */
+  public static boolean transferProperties(int protocol) { return protocol >= TRANSFER_PROPERTIES_FROM; }
+
   /** First protocol whose components take an insertion (1.8). */
   public static final int TEXT_INSERTION_FROM = 47;
   /** First protocol whose clicks can copy to the clipboard (1.15); an older client drops the action. */
