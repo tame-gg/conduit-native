@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Replaces the Game Profile in Login Success while preserving trailing fields
- * (1.20.2 strict-error boolean, 26.2 session UUID).
+ * (1.20.2 strict-error boolean, 26.2 session UUID, 26.4 connection options).
  * <p>1.13 Login Success is string UUID + username only (no properties).
  */
 public final class LoginSuccess {
@@ -52,6 +52,38 @@ public final class LoginSuccess {
       return packet;
     }
   }
+
+  /**
+   * The options byte a 26.4+ Login Success ends with: what the peer switches on by acknowledging it,
+   * as {@link gg.tame.conduit.login.KeyExchangeHandshake}'s bits. -1 when there is none to read.
+   */
+  public static int options(byte[] packet) {
+    try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(packet))) {
+      MinecraftInput.varInt(input);
+      GameProfiles.skip(input);
+      input.readFully(new byte[SESSION_ID_BYTES]);
+      return input.available() == 1 ? input.readUnsignedByte() : -1;
+    } catch (IOException exception) {
+      return -1;
+    }
+  }
+
+  /**
+   * A 26.4+ Login Success saying what the proxy's own link to the client does. What the backend put
+   * there is about the backend's link, and a packet translated from an older one says nothing.
+   */
+  public static byte[] withOptions(byte[] packet, int options) throws IOException {
+    try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(packet))) {
+      MinecraftInput.varInt(input);
+      GameProfiles.skip(input);
+      int end = packet.length - input.available() + SESSION_ID_BYTES;
+      if (input.available() < SESSION_ID_BYTES) throw new IOException("Login Success has no session id");
+      byte[] rewritten = java.util.Arrays.copyOf(packet, end + 1);
+      rewritten[end] = (byte) options;
+      return rewritten;
+    }
+  }
+  private static final int SESSION_ID_BYTES = 16;
 
   public static byte[] encode(ProtocolDefinition protocol, PlayerProfile profile) throws IOException {
     ProtocolCapabilities caps = protocol.capabilities();

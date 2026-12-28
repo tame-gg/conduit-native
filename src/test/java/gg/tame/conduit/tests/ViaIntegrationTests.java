@@ -32,6 +32,13 @@ public final class ViaIntegrationTests {
     require(ConduitViaSupport.knowsProtocol(777), "Via knows 26.3");
     require(ConduitViaSupport.supportsTranslation(776, 777), "Via path 26.2 client to 26.3 backend");
     require(ConduitViaSupport.supportsTranslation(777, 776), "Via path 26.3 client to 26.2 backend");
+    for (int protocol : new int[] {778, 779}) {
+      require(ConduitViaSupport.knowsProtocol(protocol), "Via knows " + protocol);
+      for (int other : new int[] {47, 393, 765, 777, 778 + 779 - protocol}) {
+        require(ConduitViaSupport.supportsTranslation(other, protocol), "Via path " + other + " client to " + protocol + " backend");
+        require(ConduitViaSupport.supportsTranslation(protocol, other), "Via path " + protocol + " client to " + other + " backend");
+      }
+    }
 
     require(ProtocolCompatibility.between(765, 765) == TranslationSupport.DIRECT, "same-version DIRECT");
     require(ConduitViaSupport.supportsTranslation(393, 765), "Via path 393→765");

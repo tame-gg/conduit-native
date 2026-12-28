@@ -921,6 +921,47 @@ public final class ProtocolDefinition {
       PacketMapping.of(ConnectionState.PLAY, PacketDirection.CLIENT_TO_SERVER, PacketKind.PLAY_RESOURCE_PACK_STATUS, 0x32),
       PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_CLEAR_DIALOG, 0x8E),
       PacketMapping.of(ConnectionState.CONFIGURATION, PacketDirection.SERVER_TO_CLIENT, PacketKind.CONFIGURATION_CLEAR_DIALOG, 0x12)));
+  // 26.4 as a delta on 26.3, from Mojang's own packet report for 26.4. add_entity_motion went into
+  // clientbound play at 0x02, so everything after Spawn Entity moved up by one; serverbound play,
+  // status and every configuration id Conduit names stayed. Login keeps its ids too, but not what
+  // they carry -- see ProtocolEras.KEY_EXCHANGE_FROM -- and gains a packet each way.
+  private static final ProtocolDefinition V26_4 = derive(V26_3, ProtocolRevision.of(ProtocolVersion.MINECRAFT_26_4, 777,
+      null, CodecStatus.DECLARED, "Mojang packet report for 26.4",
+      PacketMapping.of(ConnectionState.LOGIN, PacketDirection.CLIENT_TO_SERVER, PacketKind.LOGIN_OPTIONS_APPLIED, 0x05),
+      PacketMapping.of(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, PacketKind.LOGIN_APPLY_OPTIONS, 0x06),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_BOSS_BAR, 0x0A),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_CLEAR_TITLES, 0x0F),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_TAB_COMPLETE, 0x10),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_DECLARE_COMMANDS, 0x11),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_COOKIE_REQUEST, 0x16),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_CHAT_SUGGESTIONS, 0x18),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_PLUGIN_MESSAGE, 0x19),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_DELETE_MESSAGE, 0x20),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_DISCONNECT, 0x21),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_KEEP_ALIVE, 0x2E),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_LOGIN, 0x33),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_PLAYER_CHAT, 0x43),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_PLAYER_INFO_REMOVE, 0x47),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_PLAYER_INFO_UPDATE, 0x48),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_RESOURCE_PACK_POP, 0x52),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_RESOURCE_PACK_PUSH, 0x53),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SET_ACTION_BAR, 0x5A),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SET_SUBTITLE, 0x73),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SET_TITLE_TEXT, 0x75),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SET_TITLE_TIMES, 0x76),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_ENTITY_SOUND_EFFECT, 0x77),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SOUND_EFFECT, 0x78),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_START_CONFIGURATION, 0x79),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_STOP_SOUND, 0x7A),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_STORE_COOKIE, 0x7B),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SYSTEM_CHAT, 0x7D),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_TAB_LIST_HEADER, 0x7E),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_TRANSFER, 0x85),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_SERVER_LINKS, 0x8D),
+      PacketMapping.of(ConnectionState.PLAY, PacketDirection.SERVER_TO_CLIENT, PacketKind.PLAY_CLEAR_DIALOG, 0x8F)));
+  // 26.4.1's report lists exactly the ids 26.4's does.
+  private static final ProtocolDefinition V26_4_1 = derive(V26_4, ProtocolRevision.of(ProtocolVersion.MINECRAFT_26_4_1, 778,
+      null, CodecStatus.DECLARED, "Mojang packet report for 26.4.1"));
   /**
    * Registered packet tables, keyed by protocol number.
    *
@@ -935,7 +976,7 @@ public final class ProtocolDefinition {
   private static Map<Integer, ProtocolDefinition> buildRegistry() {
     Map<Integer, ProtocolDefinition> registry = new java.util.LinkedHashMap<>();
     for (ProtocolDefinition declared : new ProtocolDefinition[] {
-        V1_7_6, V1_8, V1_12_2, V1_13, V1_20_1, V1_20_4, V1_20_5, V26_2, V26_3}) {
+        V1_7_6, V1_8, V1_12_2, V1_13, V1_20_1, V1_20_4, V1_20_5, V26_2, V26_3, V26_4, V26_4_1}) {
       registry.put(declared.version().number(), declared);
     }
     for (ProtocolRevision revision : ProtocolRevisions.ALL) {

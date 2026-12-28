@@ -14,10 +14,10 @@ version Conduit uses.
 
 | Artifact | Version | License | Source |
 |---|---|---|---|
-| `viaversion-api` | 5.12.0 | MIT (the `api/` directory only) | https://github.com/ViaVersion/ViaVersion/tree/5.12.0/api |
-| `viaversion-common` | 5.12.0 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaVersion/tree/5.12.0 |
-| `viabackwards-common` | 5.12.0 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaBackwards/tree/5.12.0 |
-| `viarewind-common` | 4.2.0 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaRewind/tree/4.2.0 |
+| `viaversion-api` | 5.13.2 | MIT (the `api/` directory only) | https://github.com/ViaVersion/ViaVersion/tree/5.13.2/api |
+| `viaversion-common` | 5.13.2 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaVersion/tree/5.13.2 |
+| `viabackwards-common` | 5.13.2 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaBackwards/tree/5.13.2 |
+| `viarewind-common` | 4.2.1 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaRewind/tree/4.2.1 |
 | `net.raphimc:ViaLegacy` | 3.1.0 | GPL-3.0-or-later | https://github.com/ViaVersion/ViaLegacy/tree/v3.1.0 (the file headers still name github.com/RaphiMC/ViaLegacy) |
 
 - ViaVersion's README says: "The entirety of the API directory is licensed under

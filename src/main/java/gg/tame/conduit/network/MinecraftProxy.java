@@ -636,23 +636,52 @@ public final class MinecraftProxy implements AutoCloseable {
   }
   private void authenticateOnline(PacketTransport transport, ProtocolDefinition protocol, LoginPipeline pipeline, String address,
                                   PlayerAuthenticator authenticator) throws IOException, AuthenticationException {
+    if (gg.tame.conduit.protocol.ProtocolEras.loginOptions(protocol.version().number())) {
+      exchangeKeys(transport, protocol, pipeline, address, authenticator);
+      return;
+    }
     EncryptionHandshake handshake = new EncryptionHandshake(rsaKeys);
     transport.beginNegotiation();
     transport.write(handshake.request(protocol).encode(protocol));
     ConduitLog.info("Encryption request sent.");
-    byte[] response;
-    // The client answers this one only after its own round trip to the session service, which is
-    // slower than anything else in a login and has nothing to do with a stalling connection.
-    transport.setReadTimeoutMillis(ENCRYPTION_RESPONSE_TIMEOUT_MS);
-    try { response = transport.read(configuration.maxFrameBytes()); }
-    catch (IOException exception) { throw new AuthenticationException("missing encryption response", exception); }
+    byte[] response = encryptionResponse(transport);
     byte[] secret;
     try { secret = handshake.sharedSecret(protocol, response, pipeline.profileKey()); }
     catch (AuthenticationException exception) { throw exception; }
     catch (Exception exception) { throw new AuthenticationException("invalid encryption response", exception); }
     transport.enableEncryption(secret);
     ConduitLog.info("Client encryption enabled.");
-    String hash = handshake.serverHash(secret);
+    adoptVerified(pipeline, address, authenticator, handshake.serverHash(secret));
+  }
+  /**
+   * The same from 26.4 on. The client is asked to switch encryption on only once it is known to be
+   * who it says, so a refusal reaches it in plaintext, which is how it is still reading.
+   */
+  private void exchangeKeys(PacketTransport transport, ProtocolDefinition protocol, LoginPipeline pipeline, String address,
+                            PlayerAuthenticator authenticator) throws IOException, AuthenticationException {
+    var handshake = new gg.tame.conduit.login.KeyExchangeHandshake(protocol, pipeline.player().username());
+    transport.beginNegotiation();
+    transport.write(handshake.request());
+    ConduitLog.info("Encryption request sent.");
+    byte[] response = encryptionResponse(transport);
+    gg.tame.conduit.crypto.KeyAgreement agreed;
+    try { agreed = handshake.accept(response); }
+    catch (Exception exception) { throw new AuthenticationException("invalid encryption response", exception); }
+    adoptVerified(pipeline, address, authenticator, agreed.sessionServerId());
+    transport.write(handshake.applyEncryption());
+    handshake.requireApplied(transport.read(configuration.maxFrameBytes()));
+    transport.enableEncryption(agreed.clientToServer(javax.crypto.Cipher.DECRYPT_MODE), agreed.serverToClient(javax.crypto.Cipher.ENCRYPT_MODE));
+    ConduitLog.info("Client encryption enabled.");
+  }
+  private byte[] encryptionResponse(PacketTransport transport) throws IOException, AuthenticationException {
+    // The client answers this one only after its own round trip to the session service, which is
+    // slower than anything else in a login and has nothing to do with a stalling connection.
+    transport.setReadTimeoutMillis(ENCRYPTION_RESPONSE_TIMEOUT_MS);
+    try { return transport.read(configuration.maxFrameBytes()); }
+    catch (IOException exception) { throw new AuthenticationException("missing encryption response", exception); }
+  }
+  /** Asks the session service about {@code hash} and has the login go on as whoever it names. */
+  private void adoptVerified(LoginPipeline pipeline, String address, PlayerAuthenticator authenticator, String hash) throws AuthenticationException {
     // The permit bounds the proxy's own calls to the session service, and nothing else. Taken
     // before the encryption request, it was held through the whole wait for the client's
     // response, so a handful of connections that took the request and never answered it held

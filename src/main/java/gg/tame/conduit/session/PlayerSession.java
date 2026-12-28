@@ -219,7 +219,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     @Override public void answer(byte[] answer) throws IOException {
       BackendConnection target = from();
       if (target == null) return;
-      byte[] outbound = towardBackend(clientState.state(), answer);
+      byte[] outbound = towardBackend(target, clientState.state(), answer);
       if (outbound != null) target.writeUncompressed(outbound);
       flushTranslatorExtras(target);
     }
@@ -254,13 +254,14 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
   @Override public boolean transferToHost(String host, int port) {
     if (host == null || host.isBlank()) throw new IllegalArgumentException("host is required");
     if (port < 1 || port > 65535) throw new IllegalArgumentException("port out of range: " + port);
-    return transfer(host, port, null);
+    return transfer(host, port, null, null);
   }
   /**
    * Sends a Transfer once PlayerTransferEvent allows it. {@code original} is a backend's own packet,
    * written as it came while nobody changed where it points; null for a plugin's transfer.
+   * {@code properties} is what that packet had after the port, nothing before 26.4.
    */
-  private boolean transfer(String host, int port, byte[] original) {
+  private boolean transfer(String host, int port, byte[] original, byte[] properties) {
     ConnectionState state = clientState.state();
     PacketKind kind = state == ConnectionState.PLAY ? PacketKind.PLAY_TRANSFER
         : state == ConnectionState.CONFIGURATION ? PacketKind.CONFIGURATION_TRANSFER : null;
@@ -276,6 +277,11 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
           gg.tame.conduit.protocol.MinecraftOutput.varInt(output, protocol.id(state, PacketDirection.SERVER_TO_CLIENT, kind));
           gg.tame.conduit.protocol.MinecraftOutput.string(output, event.host());
           gg.tame.conduit.protocol.MinecraftOutput.varInt(output, event.port());
+          // What the backend sent along goes with the client wherever a plugin points it instead.
+          if (properties != null) output.write(properties);
+          else if (gg.tame.conduit.protocol.ProtocolEras.transferProperties(protocol.version().number())) {
+            gg.tame.conduit.protocol.MinecraftOutput.varInt(output, 0);
+          }
         }
         writeClient(bytes.toByteArray());
       }
@@ -295,14 +301,16 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     if (kind == null || !protocol.is(state, PacketDirection.SERVER_TO_CLIENT, PlayPackets.packetId(packet), kind)) return false;
     String host;
     int port;
+    byte[] properties;
     try (var input = new java.io.DataInputStream(new java.io.ByteArrayInputStream(packet))) {
       gg.tame.conduit.protocol.MinecraftInput.varInt(input);
       host = gg.tame.conduit.protocol.MinecraftInput.string(input, 32767);
       port = gg.tame.conduit.protocol.MinecraftInput.varInt(input);
+      properties = input.readAllBytes();
     } catch (IOException unreadable) {
       return false;
     }
-    transfer(host, port, packet);
+    transfer(host, port, packet, properties);
     return true;
   }
   @Override public boolean spoofChatInput(String input) {
@@ -558,7 +566,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       // Built in the client's dialect and sent the way the client's own packets go, so the
       // translator, when there is one, gives the backend the packet in its own.
       byte[] packet = new gg.tame.conduit.protocol.PluginMessage(channel, data).encode(protocol.id(state, PacketDirection.CLIENT_TO_SERVER, kind));
-      byte[] outbound = towardBackend(state, packet);
+      byte[] outbound = towardBackend(current, state, packet);
       if (outbound == null) return false;
       current.writeUncompressed(outbound);
       flushTranslatorExtras(current);
@@ -583,7 +591,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     BackendConnection current = backend;
     if (current == null || closed || clientState.state() != ConnectionState.PLAY) return false;
     try {
-      byte[] outbound = towardBackend(ConnectionState.PLAY, packet);
+      byte[] outbound = towardBackend(current, ConnectionState.PLAY, packet);
       if (outbound == null) return false;
       synchronized (secureChatLock) {
         sentSecureChat(current, packet);
@@ -1195,18 +1203,19 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     }
   }
 
-  private byte[] towardBackend(ConnectionState state, byte[] packet) {
-    return towardBackend(translator, state, packet);
+  /** {@code packet} as {@code target} is to be sent it, by the caller; null when it is to be sent nothing. */
+  private byte[] towardBackend(BackendConnection target, ConnectionState state, byte[] packet) throws IOException {
+    return towardBackend(translator, target, state, packet);
   }
 
-  private byte[] towardBackend(ProtocolTranslator translator, ConnectionState state, byte[] packet) {
+  private byte[] towardBackend(ProtocolTranslator translator, BackendConnection target, ConnectionState state, byte[] packet) throws IOException {
     if (translator == IdentityTranslator.INSTANCE) return packet;
     synchronized (translatorLock) {
-      return towardBackendLocked(translator, state, packet);
+      return towardBackendLocked(translator, target, state, packet);
     }
   }
 
-  private byte[] towardBackendLocked(ProtocolTranslator translator, ConnectionState state, byte[] packet) {
+  private byte[] towardBackendLocked(ProtocolTranslator translator, BackendConnection target, ConnectionState state, byte[] packet) throws IOException {
     if (translator instanceof gg.tame.conduit.viaversion.ConduitViaTranslator via) {
       if (ProtocolTrace.enabled()) {
         try {
@@ -1214,7 +1223,12 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
               + Integer.toHexString(PlayPackets.packetId(packet)) + " len=" + packet.length);
         } catch (Exception ignored) { }
       }
-      return via.clientToBackend(clientState.state(), packet);
+      byte[] out = via.clientToBackend(clientState.state(), packet);
+      // As toward the client: what Via sent while handling this packet reaches the wire before it.
+      if (target != null) {
+        for (byte[] ahead : via.drainAheadOfServerbound()) target.writeUncompressed(ahead);
+      }
+      return out;
     }
     return translator.clientToBackend(state, packet);
   }
@@ -1651,7 +1665,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     if (lifecycle.get() == SessionLifecycle.SWITCHING) {
       BackendConnection target = switching.switchingTarget;
       if (target != null && clientState.state() == ConnectionState.CONFIGURATION) {
-        byte[] outbound = towardBackend(ConnectionState.CONFIGURATION, packet);
+        byte[] outbound = towardBackend(target, ConnectionState.CONFIGURATION, packet);
         if (outbound != null) target.writeUncompressed(outbound);
       } else if (configuration.modded().packetQueueEnabled() && target != null) {
         try {
@@ -1676,7 +1690,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       if (!forwardPluginMessage(packet, gg.tame.conduit.api.event.messaging.PluginMessageEvent.Direction.CLIENT_TO_PROXY, target)) {
         return;
       }
-      byte[] outbound = towardBackend(clientState.state(), packet);
+      byte[] outbound = towardBackend(target, clientState.state(), packet);
       if (outbound != null) {
         if (clientState.state() == ConnectionState.PLAY) {
           synchronized (secureChatLock) {
@@ -1802,7 +1816,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
         // client leave Play. Answering it here and going no further leaves it holding forever, and
         // the client sits in a Configuration phase nothing ever finishes.
         BackendConnection target = switching.switchingTarget != null ? switching.switchingTarget : backend;
-        byte[] outbound = towardBackend(ConnectionState.PLAY, packet);
+        byte[] outbound = towardBackend(target, ConnectionState.PLAY, packet);
         if (outbound != null && target != null) target.writeUncompressed(outbound);
         flushTranslatorExtras(target);
       }
@@ -1828,7 +1842,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       }
       BackendConnection target = switching.switchingTarget != null ? switching.switchingTarget : backend;
       if (target != null) {
-        byte[] outbound = towardBackend(ConnectionState.CONFIGURATION, packet);
+        byte[] outbound = towardBackend(target, ConnectionState.CONFIGURATION, packet);
         if (outbound != null) target.writeUncompressed(outbound);
       }
       knownPacksAck.offer(Boolean.TRUE);
@@ -1841,7 +1855,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       // as Configuration went out without the proxy's commands, every one of them red in chat.
       clientState.beginPlay();
       if (target != null) {
-        byte[] outbound = towardBackend(ConnectionState.CONFIGURATION, packet);
+        byte[] outbound = towardBackend(target, ConnectionState.CONFIGURATION, packet);
         if (outbound != null) target.writeUncompressed(outbound);
       }
       // Finishing Configuration is what makes the translator release everything it held behind the
@@ -1972,7 +1986,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
       byte[] clientForm = PlayPackets.withId(protocol.id(replayState, PacketDirection.CLIENT_TO_SERVER, kind), body);
       byte[] outbound;
       try {
-        outbound = towardBackend(via.translator(), replayState, clientForm);
+        outbound = towardBackend(via.translator(), target, replayState, clientForm);
       } catch (RuntimeException translation) {
         ProtocolTrace.note("could not translate replayed client information for "
             + target.server().name() + ": " + translation.getMessage());
@@ -2442,7 +2456,7 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     }
     for (SwitchPacketQueue.QueuedPacket queued : switchQueue.flush(SwitchPacketQueue.Destination.NEW_BACKEND)) {
       if (queued.phase() == SwitchPacketQueue.ConnectionPhase.CONFIGURATION) {
-        byte[] outbound = towardBackend(ConnectionState.CONFIGURATION, queued.packet());
+        byte[] outbound = towardBackend(target, ConnectionState.CONFIGURATION, queued.packet());
         if (outbound != null) target.writeUncompressed(outbound);
       }
     }
@@ -2745,7 +2759,8 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
     display.beforeWrite(writtenIn, outbound);
     if (writtenIn == ConnectionState.LOGIN) compressBeforeLoginSuccess(outbound);
     try {
-      if (flush) client.write(outbound);
+      if (writtenIn == ConnectionState.LOGIN && writtenWithOptions(outbound)) { }
+      else if (flush) client.write(outbound);
       else client.writeUnflushed(outbound);
     } catch (gg.tame.conduit.network.PacketTransport.FrameTooLargeException tooLarge) {
       // Sent anyway, the client misreads the frame and drops with "Connection lost". Thrown on, it
@@ -2771,18 +2786,43 @@ public final class PlayerSession implements CommandSource, TrackedPlayer, gg.tam
   private void compressBeforeLoginSuccess(byte[] packet) throws IOException {
     int threshold = configuration.compressionThreshold();
     if (threshold < 0 || client.compressing()
+        || gg.tame.conduit.protocol.ProtocolEras.loginOptions(protocol.version().number())
         || !protocol.is(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, PlayPackets.peekId(packet), PacketKind.LOGIN_SUCCESS)
         || !protocol.defines(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, PacketKind.LOGIN_SET_COMPRESSION)) {
       return;
     }
+    client.writeUnflushed(setCompression(threshold));
+    client.enableCompression(threshold, configuration.maxFrameBytes());
+  }
+  private byte[] setCompression(int threshold) throws IOException {
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream(8);
     try (java.io.DataOutputStream output = new java.io.DataOutputStream(bytes)) {
       gg.tame.conduit.protocol.MinecraftOutput.varInt(output,
           protocol.id(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, PacketKind.LOGIN_SET_COMPRESSION));
       gg.tame.conduit.protocol.MinecraftOutput.varInt(output, threshold);
     }
-    client.writeUnflushed(bytes.toByteArray());
-    client.enableCompression(threshold, configuration.maxFrameBytes());
+    return bytes.toByteArray();
+  }
+  /**
+   * Writes a 26.4+ client's Login Success, which carries what its link does from the acknowledgement
+   * on; false for any other packet. Set Compression alone does nothing for these clients: they
+   * remember the threshold and compress once they have acknowledged a Login Success that says so.
+   */
+  private boolean writtenWithOptions(byte[] packet) throws IOException {
+    if (!gg.tame.conduit.protocol.ProtocolEras.loginOptions(protocol.version().number())
+        || !protocol.is(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, PlayPackets.peekId(packet), PacketKind.LOGIN_SUCCESS)) {
+      return false;
+    }
+    int threshold = configuration.compressionThreshold();
+    if (threshold < 0) {
+      client.write(gg.tame.conduit.protocol.LoginSuccess.withOptions(packet, 0));
+      return true;
+    }
+    client.writeUnflushed(setCompression(threshold));
+    client.writeThenCompress(
+        gg.tame.conduit.protocol.LoginSuccess.withOptions(packet, gg.tame.conduit.login.KeyExchangeHandshake.OPTION_COMPRESSION),
+        PlayPackets.loginAcknowledged(protocol), threshold, configuration.maxFrameBytes());
+    return true;
   }
   @Override public String username() { return profile().username(); }
   @Override public boolean hasPermission(String permission) {

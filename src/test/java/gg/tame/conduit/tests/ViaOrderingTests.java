@@ -60,7 +60,27 @@ public final class ViaOrderingTests {
       }
       require(registries(via.drainToClient()).isEmpty(), "no registry is left to follow Finish Configuration");
     }
+    modListPrecedesFinishConfiguration();
     System.out.println("ViaOrderingTests passed.");
+  }
+
+  /**
+   * The other direction. A 26.4 backend expects a list of the client's mods while it configures; Via
+   * sends an empty one for an older client as that client finishes Configuration. Written after the
+   * packet it was sent from, it reached a real 26.4 server in Play, which closed the connection.
+   */
+  private static void modListPrecedesFinishConfiguration() throws Exception {
+    try (ConduitViaTranslator via = ConduitViaTranslator.create(777, 778, "127.0.0.1", 25565)) {
+      via.adoptClientState(ConnectionState.CONFIGURATION);
+      via.backendEntered(ConnectionState.CONFIGURATION);
+      byte[] finish = via.clientToBackend(ConnectionState.CONFIGURATION, PlayPackets.withId(0x03, new byte[0]));
+      require(finish != null && finish.length == 1 && finish[0] == 0x03, "Finish Configuration goes on as itself");
+      var ahead = via.drainAheadOfServerbound();
+      require(ahead.size() == 1 && PlayPackets.packetId(ahead.getFirst()) == 0x02, "one plugin message goes ahead of it, got " + ahead.size());
+      String channel = MinecraftInput.string(new DataInputStream(new ByteArrayInputStream(PlayPackets.body(ahead.getFirst()))), 32767);
+      require(channel.equals("minecraft:mod_list"), "which is the mod list, got " + channel);
+      require(via.drainToBackend().isEmpty(), "and nothing is left to follow");
+    }
   }
 
   /** Names of the Registry Data packets (1.21.8 configuration id 0x07) in {@code packets}. */
@@ -68,7 +88,9 @@ public final class ViaOrderingTests {
     Set<String> names = new HashSet<>();
     for (byte[] packet : packets) {
       if (PlayPackets.packetId(packet) != 0x07) continue;
-      names.add(MinecraftInput.string(new DataInputStream(new ByteArrayInputStream(PlayPackets.body(packet))), 32767));
+      // Via writes some without their namespace, which a client reads as the same name.
+      String name = MinecraftInput.string(new DataInputStream(new ByteArrayInputStream(PlayPackets.body(packet))), 32767);
+      names.add(name.indexOf(':') < 0 ? "minecraft:" + name : name);
     }
     return names;
   }

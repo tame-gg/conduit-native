@@ -18,11 +18,11 @@ if (-not $OutDir) { $OutDir = Join-Path $root "dist\source\third-party" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 # Downloads name Conduit's build scripts and nothing else: no user, machine or path.
-$userAgent = "Conduit-Development/1.0.4-SNAPSHOT"
+$userAgent = "Conduit-Development/1.0.5-SNAPSHOT"
 
 # Keep in step with scripts/fetch-via.ps1.
-$viaVersion = "5.12.0"
-$viaRewind = "4.2.0"
+$viaVersion = "5.13.2"
+$viaRewind = "4.2.1"
 $viaLegacy = "3.1.0"
 
 # The upstream release tags. Conduit assumes these tags built the published Maven

@@ -38,9 +38,9 @@ Two consequences of the default worth knowing:
 
 | Component | Role |
 |---|---|
-| ViaVersion 5.12.0 | Newer clients → older backends |
-| ViaBackwards 5.12.0 | Older clients → newer backends |
-| ViaRewind 4.2.0 | 1.7.x / 1.8.x clients on 1.9+ |
+| ViaVersion 5.13.2 | Newer clients → older backends |
+| ViaBackwards 5.13.2 | Older clients → newer backends |
+| ViaRewind 4.2.1 | 1.7.x / 1.8.x clients on 1.9+ |
 | ViaLegacy 3.1.0 | Clients → backends ≤ 1.7.10 (opt-in; needs extra deps) |
 
 ViaLegacy is **off by default**. Enable `translation.via-legacy=true` only when
@@ -109,12 +109,12 @@ translators leave those gaps. Via closes them itself. Doing both produces a
 second brand, a duplicated player entry or a transition the client has already
 made, so on the Via path Via's output goes to the client as it stands.
 
-## Protocol ceiling (Via 5.12.0)
+## Protocol ceiling (Via 5.13.2)
 
 - Floor of interest: Minecraft **1.7.6** (protocol 5)
-- Via registers up to **26.3** (protocol 777)
-- 26.3 ↔ 26.3 is DIRECT on Conduit's own table; every other pair with 26.3 on
-  either side is Via's
+- Via registers up to **26.4.1** (protocol 779)
+- 26.3, 26.4 and 26.4.1 to themselves are DIRECT on Conduit's own tables; every
+  other pair with one of them on either side is Via's, 26.4 ↔ 26.4.1 included
 
 ## Modes
 
@@ -145,6 +145,7 @@ dependency merely containing the protocol.
 | 765 → 404 direct | Via | **TRANSLATED / VERIFIED** — control run, no switch; joins and plays with 0 failures |
 | 765 → 404 after `/server` | Via | **PARTIAL** — same pair, reached by switching, stops when the client's Configuration phase is never finished; see `docs/VALIDATION_VIA_393_765.md` |
 | 26.2 → 26.3, then `/server` to a second 26.3 | Via (`Protocol26_3To26_2`) | **TRANSLATED** — scripted 26.2 client, two real 26.3 servers: login, configuration, Join Game, a dimension change and a `/server` switch; no real 26.2 client run yet |
+| 26.4 ↔ 26.3, 26.2 and 26.4.1; 26.4.1 → 26.2 and 26.3; 26.3 → 26.4 and 26.4.1, all by `/server` | Via | **TRANSLATED** — scripted clients driving Mojang's own 26.3, 26.4 and 26.4.1 network classes, one real server of each release: join, command tree, a dimension change and every switch; no real client run yet |
 
 ### A defect in the dependency, and Conduit's response
 
@@ -166,7 +167,16 @@ kept recipes are copied byte for byte.
 
 The pin moved to 5.12.0 on 2026-09-23 for 26.3. Whether 5.12.0 still writes
 this layout has not been re-checked against a 1.13 client; the repair stays in
-place either way, since a correct packet passes through it untouched.
+place either way, since a correct packet passes through it untouched. The same
+goes for 5.13.2, which the pin moved to for 26.4.
+
+### Packets Via sends ahead of the one it is given
+
+Taking an older client's Finish Configuration to a 26.4 backend, Via first sends
+that backend a `minecraft:mod_list` of its own. The backend takes no more
+Configuration packets once Finish Configuration has arrived, so the order is part
+of the protocol: `ConduitViaSession` keeps what Via sends serverbound while it is
+translating a packet, and `PlayerSession` writes it before the result.
 
 The exact bytes, the ruled-out configuration options, the upstream check, and
 the reasoning that places the fault outside Conduit are in

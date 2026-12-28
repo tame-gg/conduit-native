@@ -21,6 +21,15 @@ public final class CompatibilityRegistry {
     registerValidated(777, 777, TranslationSupport.DIRECT, CompatibilityCompleteness.FULL,
         ValidationStatus.DIRECT_VERIFIED,
         "same-version 26.3 -- verified with a scripted protocol-777 client against official 26.3 servers");
+    // The same steps for 26.4 and 26.4.1, by a probe that drives Mojang's own client network, key
+    // exchange and packet classes, against two official servers of each release; the online-mode
+    // logins were verified by a stand-in for the session service.
+    registerValidated(778, 778, TranslationSupport.DIRECT, CompatibilityCompleteness.FULL,
+        ValidationStatus.DIRECT_VERIFIED,
+        "same-version 26.4 -- verified with a scripted protocol-778 client against official 26.4 servers");
+    registerValidated(779, 779, TranslationSupport.DIRECT, CompatibilityCompleteness.FULL,
+        ValidationStatus.DIRECT_VERIFIED,
+        "same-version 26.4.1 -- verified with a scripted protocol-779 client against official 26.4.1 servers");
     register(763, 763, TranslationSupport.DIRECT, CompatibilityCompleteness.FULL, "same-version 1.20/1.20.1");
     // Validated on the wire: the official Minecraft 1.13 client reached the
     // official 1.13 server through Conduit and played for ~3 minutes with no

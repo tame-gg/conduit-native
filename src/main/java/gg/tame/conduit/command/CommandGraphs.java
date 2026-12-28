@@ -126,7 +126,7 @@ public final class CommandGraphs {
               : ArgumentProperties.idFor(gg.tame.conduit.protocol.MinecraftInput.string(input, 32767));
           ArgumentProperties.read(input, parser);
         }
-        if ((flags & 0x10) != 0) gg.tame.conduit.protocol.MinecraftInput.string(input, 32767);
+        if ((flags & 0x10) != 0) parsers.readSuggestions(input);
       }
       if (gg.tame.conduit.protocol.MinecraftInput.varInt(input) != 0 || input.available() != 0) return null;
       List<String> found = new ArrayList<>(rootChildren.length);
@@ -148,6 +148,7 @@ public final class CommandGraphs {
    * {@code minecraft:command_argument_type}). Every other parser has no properties, which -1 means.
    */
   private static java.util.function.IntUnaryOperator propertyIds(int protocol) {
+    if (protocol == 778 || protocol == 779) return ParserIds.SORTED::canonical;
     // score_holder, time, then the first and last of resource_or_tag .. resource_key (and 26.2's
     // resource_selector), which all carry one identifier.
     int[] at = switch (protocol) {
@@ -274,9 +275,8 @@ public final class CommandGraphs {
 
   /**
    * Writes an argument node's parser, which is not the same shape in every release. Before 1.19 the
-   * parser is an identifier string; from 1.19 it is an index into the registry vanilla builds, and a
-   * release dropping {@code brigadier:float} from that registry would move every later index down by
-   * one -- see {@link ParserIds}. Getting this wrong shifts every byte after the node, so a version
+   * parser is an identifier string; from 1.19 it is an index into the registry vanilla builds, which
+   * 26.4 numbered afresh -- see {@link ParserIds}. Getting this wrong shifts every byte after the node, so a version
    * Conduit has no answer for is given plain literals and no argument node at all.
    *
    * <p>Only Brigadier's own six parsers are written. They are the ones every client back to 1.13
@@ -286,11 +286,7 @@ public final class CommandGraphs {
     void write(java.io.DataOutputStream output, CommandSyntax.Parser parser) throws IOException {
       switch (parser) {
         case CommandSyntax.Parser.Bool ignored -> id(output, 0, "brigadier:bool");
-        case CommandSyntax.Parser.Phrase phrase -> {
-          id(output, 5, "brigadier:string");
-          // One varint: 0 single word, 1 quotable, 2 greedy -- the order Width declares them in.
-          gg.tame.conduit.protocol.MinecraftOutput.varInt(output, phrase.width().ordinal());
-        }
+        case CommandSyntax.Parser.Phrase phrase -> parsers.writePhrase(output, phrase);
         case CommandSyntax.Parser.Range range -> {
           id(output, canonical(range.kind()), identifier(range.kind()));
           // A flags byte saying which bounds follow, then each at the parser's own width.
@@ -394,7 +390,7 @@ public final class CommandGraphs {
       for (int child : node.children()) gg.tame.conduit.protocol.MinecraftOutput.varInt(output, child + offset);
       gg.tame.conduit.protocol.MinecraftOutput.string(output, node.name());
       if ((node.flags() & 0x02) != 0) parser.write(output, node.parser());
-      if ((node.flags() & 0x10) != 0) gg.tame.conduit.protocol.MinecraftOutput.string(output, "minecraft:ask_server");
+      if ((node.flags() & 0x10) != 0) parser.parsers().writeAskServer(output);
     }
   }
 

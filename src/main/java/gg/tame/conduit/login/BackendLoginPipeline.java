@@ -5,11 +5,13 @@ import gg.tame.conduit.config.ForwardingMode;
 import gg.tame.conduit.forwarding.ForwardingRequest;
 import gg.tame.conduit.forwarding.PlayerInfoForwarder;
 import gg.tame.conduit.protocol.ConnectionState;
+import gg.tame.conduit.protocol.LoginSuccess;
 import gg.tame.conduit.protocol.MinecraftInput;
 import gg.tame.conduit.protocol.PacketCompression;
 import gg.tame.conduit.protocol.PacketDirection;
 import gg.tame.conduit.protocol.PacketKind;
 import gg.tame.conduit.protocol.ProtocolDefinition;
+import gg.tame.conduit.protocol.ProtocolEras;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -102,17 +104,31 @@ public final class BackendLoginPipeline {
   }
   public ConnectionState state() { return state; }
   public PacketCompression compression() { return compression; }
+  /** What a 26.4+ backend's Set Compression named, or -1. It takes effect when the login is acknowledged. */
+  private int announcedThreshold = -1;
+  private volatile boolean compressOnAcknowledge;
+  /**
+   * Told of every packet written to the backend, just after it is. From 26.4 both ends start
+   * compressing right behind the Login Acknowledged, whoever wrote that -- Conduit, or Via for a
+   * client that has none -- and up to and including it every packet is in the plain format.
+   */
+  public void sent(byte[] packet) throws IOException {
+    if (!compressOnAcknowledge || !protocol.is(ConnectionState.LOGIN, PacketDirection.CLIENT_TO_SERVER,
+        gg.tame.conduit.protocol.PlayPackets.packetId(packet), PacketKind.LOGIN_ACKNOWLEDGED)) return;
+    compressOnAcknowledge = false;
+    compression.enable(announcedThreshold);
+  }
   /** Returns a response packet only when a forwarding request was consumed. */
   public byte[] onBackendPacket(byte[] packet, int maximumPacketBytes) throws IOException {
     forwardToClient = true;
     try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(packet))) {
       int id = MinecraftInput.varInt(input); byte[] body = input.readAllBytes();
-      if (state == ConnectionState.LOGIN) return handleLogin(id, body, maximumPacketBytes);
+      if (state == ConnectionState.LOGIN) return handleLogin(packet, id, body, maximumPacketBytes);
       if (state == ConnectionState.CONFIGURATION) return handleConfiguration(id, body, maximumPacketBytes);
       return null;
     }
   }
-  private byte[] handleLogin(int id, byte[] body, int maximumPacketBytes) throws IOException {
+  private byte[] handleLogin(byte[] packet, int id, byte[] body, int maximumPacketBytes) throws IOException {
     if (protocol.is(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, id, PacketKind.LOGIN_DISCONNECT)) {
       // Never forwarded, first connection included: the session decides what the player is shown.
       // Relayed as it was, a first server's refusal closed the client with the next candidate still
@@ -124,13 +140,20 @@ public final class BackendLoginPipeline {
       throw new IOException("backend requested encryption; Conduit does not terminate Minecraft online-mode encryption yet");
     }
     if (protocol.is(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, id, PacketKind.LOGIN_SET_COMPRESSION)) {
-      compression.enable(MinecraftInput.varInt(new DataInputStream(new ByteArrayInputStream(body))));
+      int threshold = MinecraftInput.varInt(new DataInputStream(new ByteArrayInputStream(body)));
+      if (ProtocolEras.loginOptions(protocol.version().number())) announcedThreshold = threshold;
+      else compression.enable(threshold);
       forwardToClient = false;
       return null;
     }
     if (protocol.is(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, id, PacketKind.LOGIN_SUCCESS)) {
       state = protocol.hasConfiguration() ? ConnectionState.CONFIGURATION : ConnectionState.PLAY;
       if (hideLoginSuccess) forwardToClient = false;
+      if (announcedThreshold >= 0) {
+        // A Login Success with no options to read is taken to mean what the threshold already said.
+        int options = LoginSuccess.options(packet);
+        compressOnAcknowledge = options < 0 || (options & KeyExchangeHandshake.OPTION_COMPRESSION) != 0;
+      }
       return null;
     }
     if (!protocol.is(ConnectionState.LOGIN, PacketDirection.SERVER_TO_CLIENT, id, PacketKind.LOGIN_PLUGIN_REQUEST)) {

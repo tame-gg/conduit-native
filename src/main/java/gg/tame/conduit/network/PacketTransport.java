@@ -57,6 +57,7 @@ public final class PacketTransport {
     PacketCompression active = compression;
     byte[] packet = active == null ? frame : active.unwrap(frame);
     ConduitMetrics.current().inbound(packet.length);
+    if (awaited != null && java.util.Arrays.equals(packet, awaited.acknowledgement())) acknowledged();
     return packet;
   }
   /** Set once the peer has been sent Set Compression; every frame after that is in the compressed format. */
@@ -72,6 +73,44 @@ public final class PacketTransport {
     synchronized (writeLock) { compression = enabled; }
   }
   public boolean compressing() { return compression != null; }
+  /** Compression a 26.4+ peer has been told of and has still to acknowledge; see {@link #writeThenCompress}. */
+  private record Awaited(byte[] acknowledgement, PacketCompression compression, java.util.ArrayDeque<byte[]> held) {}
+  /** Set and cleared under {@link #writeLock}. */
+  private volatile Awaited awaited;
+  private int heldBytes;
+  /** More than any Configuration phase, and what a peer that never acknowledges its login can make the proxy keep. */
+  private static final int MAX_HELD_BYTES = 16 << 20;
+  /**
+   * Writes {@code packet} as things stand and compresses from the peer's {@code acknowledgement} on,
+   * as a 26.4 login does it. The peer's packets up to and including that one are in the old format.
+   *
+   * <p>Anything written before the acknowledgement arrives is held back until it does. The peer
+   * already reads the compressed format by the time it acknowledges, but not from the moment it is
+   * sent {@code packet}: a vanilla client installs its decompressor behind its frame splitter while
+   * handling that packet, so a frame that came in the same read has gone past the place already and
+   * is read as it is. A vanilla server says nothing here for the same reason.
+   */
+  public void writeThenCompress(byte[] packet, byte[] acknowledgement, int threshold, int maximumUncompressedBytes) throws IOException {
+    PacketCompression announced = new PacketCompression(maximumUncompressedBytes);
+    announced.enable(threshold);
+    synchronized (writeLock) {
+      if (awaited != null || compression != null) throw new IllegalStateException("compression is already on or announced");
+      write(packet);
+      awaited = new Awaited(acknowledgement.clone(), announced, new java.util.ArrayDeque<>());
+    }
+  }
+  private void acknowledged() throws IOException {
+    synchronized (writeLock) {
+      Awaited done = awaited;
+      if (done == null) return;
+      awaited = null;
+      heldBytes = 0;
+      compression = done.compression();
+      if (done.held().isEmpty()) return;
+      for (byte[] framed : done.held()) MinecraftFrames.writeUnflushed(output, framed);
+      flush();
+    }
+  }
   public void write(byte[] packet) throws IOException {
     writeUnflushed(packet);
     flush();
@@ -93,6 +132,18 @@ public final class PacketTransport {
   }
   public void writeUnflushed(byte[] packet) throws IOException {
     synchronized (writeLock) {
+      Awaited pending = awaited;
+      if (pending != null) {
+        // Framed now rather than when it is sent, so that one too large to send is refused here as
+        // any other is, to whoever is writing it.
+        byte[] later = pending.compression().wrap(packet);
+        if (later.length > MAX_WIRE_FRAME_BYTES) throw new FrameTooLargeException(later.length);
+        if (later.length > MAX_HELD_BYTES - heldBytes) throw new IOException("the client did not acknowledge its login");
+        heldBytes += later.length;
+        pending.held().add(later);
+        ConduitMetrics.current().outbound(packet.length);
+        return;
+      }
       PacketCompression active = compression;
       byte[] framed = active == null ? packet : active.wrap(packet);
       if (framed.length > MAX_WIRE_FRAME_BYTES) throw new FrameTooLargeException(framed.length);
@@ -142,11 +193,13 @@ public final class PacketTransport {
     state = EncryptionState.ENCRYPTION_NEGOTIATING;
   }
   public void enableEncryption(byte[] sharedSecret) {
+    enableEncryption(AesCfb8.decryptor(sharedSecret), AesCfb8.encryptor(sharedSecret));
+  }
+  /** Encryption with a cipher of its own for each direction, as 26.4 has it. */
+  public void enableEncryption(Cipher decrypt, Cipher encrypt) {
     if (state != EncryptionState.ENCRYPTION_NEGOTIATING && state != EncryptionState.PLAINTEXT) {
       throw new IllegalStateException("cannot enable encryption in " + state);
     }
-    Cipher encrypt = AesCfb8.encryptor(sharedSecret);
-    Cipher decrypt = AesCfb8.decryptor(sharedSecret);
     input = CipherStreams.decrypting(input, decrypt);
     output = CipherStreams.encrypting(output, encrypt);
     // Kept because the buffer that replaces this stream on the selector has to decrypt for itself:
@@ -268,6 +321,8 @@ public final class PacketTransport {
     state = EncryptionState.CLOSED;
     // Already closed, or already ending with its close to follow: a second close must not cut that short.
     if (socket == null || socket.isClosed() || socket.isOutputShutdown()) return;
+    // A client that has not acknowledged its login yet is still owed the reason it is being closed for.
+    try { acknowledged(); } catch (IOException ignored) { }
     ConnectionSelector.Registration registration = attached;
     if (registration != null) {
       // The disconnect the peer is owed is still queued: on the selector a write returns before the

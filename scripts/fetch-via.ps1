@@ -8,7 +8,7 @@ $lib = Join-Path $root "lib\via"
 New-Item -ItemType Directory -Force -Path $lib | Out-Null
 
 # Downloads name Conduit's development scripts and nothing else: no user, machine or path.
-$userAgent = "Conduit-Development/1.0.4-SNAPSHOT"
+$userAgent = "Conduit-Development/1.0.5-SNAPSHOT"
 $viaRepo = "https://repo.viaversion.com/everything"
 $maven = "https://repo1.maven.org/maven2"
 
@@ -17,10 +17,10 @@ $maven = "https://repo1.maven.org/maven2"
 # rewrote it, is caught here rather than at the far end of a build. Bumping a version means
 # fetching the new jar, checking it, and putting its hash here -- the hash follows the version.
 $sha256 = @{
-  "viaversion-api-5.12.1-20261004.065714-26.jar"      = "3053a3fd7a754f183a7873550980d9222a75f695299a354f4015de28428b4e9a"
-  "viaversion-common-5.12.1-20261004.065714-26.jar"   = "71a80c5e27389e249e60b062a55358213a060d6d7f2e37be4ee69554d95adc3d"
-  "viabackwards-common-5.12.1-20261001.164013-18.jar" = "b6fc7c633575b08cdf8bc0025d08c89d7e95fb36f5c37b91be9c5a677fe9e70a"
-  "viarewind-common-4.2.1-20260928.154815-1.jar"     = "5b36197451867ac2006269cc6921f783c8e7f374b8e17581ec3b447b75902518"
+  "viaversion-api-5.13.2.jar"      = "affe51fcf24a173893a355086ab9c1f49c3a558ee39ef706061a6f337ac9fca6"
+  "viaversion-common-5.13.2.jar"   = "b2ae4da5c68a733aa2555f0a2989bdc13614ad3efc0c1dd50a19899708dd14fc"
+  "viabackwards-common-5.13.2.jar" = "975f51003047ef243c2edd9359598591b4a8cfd28da592e86b914016ba9b7d08"
+  "viarewind-common-4.2.1.jar"     = "f69722ac7bd1b1e2dc212771198c675395e6c43fd56ce9e70081b671d9e04cf1"
   "ViaLegacy-3.1.0.jar"           = "92ae9376c93aee611c891ba576576a0f501dd8d9c94b3b08f2a2e16a2d9c8e27"
   "netty-common-4.1.125.Final.jar"    = "370e82fb7a020b1d6286148b453c7a5e210259b5616feac7440ff6b7089d3b34"
   "netty-buffer-4.1.125.Final.jar"    = "d2915bf091552d823cbba91e22349dcea21c8d5cc9f2f9308bf9a9f378ab7c95"
@@ -57,10 +57,9 @@ function Get-Artifact([string]$url, [string]$out) {
   Write-Host "OK $(Split-Path $out -Leaf) $((Get-Item $out).Length)"
 }
 
-# Snapshot builds: the repository directory is the -SNAPSHOT line, the file carries the build stamp.
-$viaVersion = "5.12.1-20261004.065714-26"
-$viaBackwards = "5.12.1-20261001.164013-18"
-$viaRewind = "4.2.1-20260928.154815-1"
+$viaVersion = "5.13.2"
+$viaBackwards = "5.13.2"
+$viaRewind = "4.2.1"
 $viaLegacy = "3.1.0"
 $netty = "4.1.125.Final"
 # One Guava for the whole jar: the Velocity-compatibility layer (fetch-velocity-compat.ps1) and its
@@ -68,10 +67,10 @@ $netty = "4.1.125.Final"
 $guava = "33.3.1-jre"
 $fastutil = "8.5.15"
 
-Get-Artifact "$viaRepo/com/viaversion/viaversion-api/5.12.1-SNAPSHOT/viaversion-api-$viaVersion.jar" (Join-Path $lib "viaversion-api-$viaVersion.jar")
-Get-Artifact "$viaRepo/com/viaversion/viaversion-common/5.12.1-SNAPSHOT/viaversion-common-$viaVersion.jar" (Join-Path $lib "viaversion-common-$viaVersion.jar")
-Get-Artifact "$viaRepo/com/viaversion/viabackwards-common/5.12.1-SNAPSHOT/viabackwards-common-$viaBackwards.jar" (Join-Path $lib "viabackwards-common-$viaBackwards.jar")
-Get-Artifact "$viaRepo/com/viaversion/viarewind-common/4.2.1-SNAPSHOT/viarewind-common-$viaRewind.jar" (Join-Path $lib "viarewind-common-$viaRewind.jar")
+Get-Artifact "$viaRepo/com/viaversion/viaversion-api/$viaVersion/viaversion-api-$viaVersion.jar" (Join-Path $lib "viaversion-api-$viaVersion.jar")
+Get-Artifact "$viaRepo/com/viaversion/viaversion-common/$viaVersion/viaversion-common-$viaVersion.jar" (Join-Path $lib "viaversion-common-$viaVersion.jar")
+Get-Artifact "$viaRepo/com/viaversion/viabackwards-common/$viaBackwards/viabackwards-common-$viaBackwards.jar" (Join-Path $lib "viabackwards-common-$viaBackwards.jar")
+Get-Artifact "$viaRepo/com/viaversion/viarewind-common/$viaRewind/viarewind-common-$viaRewind.jar" (Join-Path $lib "viarewind-common-$viaRewind.jar")
 Get-Artifact "$viaRepo/net/raphimc/ViaLegacy/$viaLegacy/ViaLegacy-$viaLegacy.jar" (Join-Path $lib "ViaLegacy-$viaLegacy.jar")
 
 foreach ($artifact in @(

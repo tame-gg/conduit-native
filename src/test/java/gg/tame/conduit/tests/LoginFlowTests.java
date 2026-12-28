@@ -773,10 +773,15 @@ public final class LoginFlowTests {
     }
     Proxy(List<BackendServer> backends, AuthenticationSettings auth, PlayerAuthenticator authenticator, Path plugins,
           ForwardingMode forwarding, Optional<Path> secret) throws Exception {
+      this(backends, auth, authenticator, plugins, forwarding, secret, -1);
+    }
+    Proxy(List<BackendServer> backends, AuthenticationSettings auth, PlayerAuthenticator authenticator, Path plugins,
+          ForwardingMode forwarding, Optional<Path> secret, int compressionThreshold) throws Exception {
       OpsSettings ops = new OpsSettings(OpsSettings.CURRENT_SCHEMA, null, new HealthSettings(false, 10_000, 1_500, 3, 2), null, null, null, null, null, null);
       List<String> names = backends.stream().map(BackendServer::name).toList();
       ConduitConfiguration configuration = new ConduitConfiguration(new InetSocketAddress("127.0.0.1", reservePort()), 1 << 20,
-          forwarding, secret, backends, List.of(names.getFirst()), names, auth, Optional.empty(), ops);
+          forwarding, secret, backends, List.of(names.getFirst()), names, auth, Optional.empty(), ops, false,
+          gg.tame.conduit.routing.ForcedHosts.none(), compressionThreshold);
       proxy = new MinecraftProxy(configuration,
           authenticator != null ? authenticator : gg.tame.conduit.auth.Authenticators.create(auth),
           gg.tame.conduit.crypto.RsaKeys.generate(), plugins != null ? plugins : TempFiles.dir("login-flow").resolve("plugins"));

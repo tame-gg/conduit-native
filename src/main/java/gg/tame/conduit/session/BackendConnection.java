@@ -120,6 +120,7 @@ public final class BackendConnection implements AutoCloseable {
             + " len=" + packet.length + " " + gg.tame.conduit.protocol.ProtocolTrace.hex(packet, 24));
       }
       MinecraftFrames.writeUnflushed(output, login.compression().wrap(packet));
+      login.sent(packet);
       ConduitMetrics.current().outbound(packet.length);
       output.flush();
     }

@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>An argument node names its parser differently in different releases and the packet does not say
  * which, so decoding one means being told: see {@link ParserIds}. {@link #decode(byte[])} assumes
- * 1.19 to 26.1, which is the numbering {@link ArgumentProperties} is written against.
+ * 1.19 to 26.3, which is the numbering {@link ArgumentProperties} is written against.
  */
 public final class CommandGraph {
   private final List<Node> nodes;
@@ -77,12 +77,13 @@ public final class CommandGraph {
     /** Set instead of {@link #parserId} when the node came from a pre-1.19 tree. */
     private final String parserName;
     private final byte[] properties;
-    private final String suggestions;
-    private Node(int flags, List<Integer> children, Integer redirect, String name, Integer parserId, byte[] properties, String suggestions) {
+    /** The suggestion type as it was read: an identifier, or from 26.4 an index and what it carries. */
+    private final byte[] suggestions;
+    private Node(int flags, List<Integer> children, Integer redirect, String name, Integer parserId, byte[] properties, byte[] suggestions) {
       this(flags, children, redirect, name, parserId, null, properties, suggestions);
     }
     private Node(int flags, List<Integer> children, Integer redirect, String name, Integer parserId, String parserName,
-                 byte[] properties, String suggestions) {
+                 byte[] properties, byte[] suggestions) {
       this.flags = flags; this.children = List.copyOf(children); this.redirect = redirect; this.name = name;
       this.parserId = parserId; this.parserName = parserName;
       this.properties = properties == null ? new byte[0] : properties; this.suggestions = suggestions;
@@ -111,7 +112,7 @@ public final class CommandGraph {
           : ArgumentProperties.read(input, parserId != null
               ? parsers.canonical(parserId)
               : ArgumentProperties.idFor(parserName));
-      String suggestions = (flags & 0x10) != 0 ? MinecraftInput.string(input, 32767) : null;
+      byte[] suggestions = (flags & 0x10) != 0 ? parsers.readSuggestions(input) : null;
       return new Node(flags, children, redirect, name, parserId, parserName, properties, suggestions);
     }
     void write(DataOutputStream output) throws IOException {
@@ -126,7 +127,7 @@ public final class CommandGraph {
         else MinecraftOutput.string(output, parserName);
         output.write(properties);
       }
-      if ((flags & 0x10) != 0) MinecraftOutput.string(output, suggestions);
+      if ((flags & 0x10) != 0) output.write(suggestions);
     }
     void validate(int size) throws IOException {
       for (int child : children) if (child < 0 || child >= size) throw new IOException("command child index " + child + " out of bounds for length " + size);

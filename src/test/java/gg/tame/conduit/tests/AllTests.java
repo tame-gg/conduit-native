@@ -96,6 +96,7 @@ public final class AllTests {
     ViaJoinGameOnlineModeTests.run();
     CompatibilityProbeTests.run();
     Protocol777Tests.run();
+    Protocol778Tests.run();
     SwitchJoinGateTests.run();
     ViaOrderingTests.run();
     DirectLoginCompressionTests.run();

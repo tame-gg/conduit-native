@@ -5,7 +5,7 @@ Velocity or Velocity-CTD fork, and it has no dependency on either implementation
 
 `tame-gg/conduit` is intentionally separate and untouched.
 
-Current version: **1.0.4**. Native plugin API version: **1**.
+Current version: **1.0.5**. Native plugin API version: **1**.
 
 ## License
 
@@ -65,7 +65,7 @@ not yours to set.
 ViaVersion lives in `lib/via` beside the configuration, not in the jar. Two reasons: it is
 GPL-3.0-or-later object code, so a jar carrying it could only be handed on together with Via's own
 Corresponding Source, and it would be out of date within weeks -- Via supports each new Minecraft
-release long before a Conduit release can, and 5.12.0 registers Minecraft 26.3.
+release long before a Conduit release can, and 5.13.2 registers Minecraft 26.4.1.
 
 A first start with nothing in `lib/via` installs the set this build is pinned to from
 `repo.viaversion.com`, each jar checked against the SHA-256 this build carries for it, so a mirror or
@@ -130,13 +130,13 @@ scoreboards, titles and boss bars, which the native pairs below drop — and sou
 every native pair except 393 ↔ 765, which now has generated tables of its own.
 
 Set `enabled = false` for native-only translation, and read the completeness column before you do.
-See `docs/VIAVERSION.md` and `docs/LICENSING_VIA.md`. Via 5.12.0 carries every pairing with 26.3 (777).
+See `docs/VIAVERSION.md` and `docs/LICENSING_VIA.md`. Via 5.13.2 carries every pairing with 26.3 (777), 26.4 (778) and 26.4.1 (779), those two with each other included.
 
 ## Supported Minecraft versions
 
-### Modern compatibility program (1.13 → 26.3)
+### Modern compatibility program (1.13 → 26.4.1)
 
-Conduit's current roadmap targets the **modern Java protocol era**: Minecraft **1.13 through 26.3**.
+Conduit's current roadmap targets the **modern Java protocol era**: Minecraft **1.13 through 26.4.1**.
 
 **Minecraft 1.12.2 and older are out of scope for this program**, which is not the same as being refused: 1.7.6, 1.8.x and 1.12.2 each have a declared codec, so a client on one logs in and is carried across by ViaRewind or ViaVersion. What they do not get is the modern program's work -- no native translators, no end-to-end verification. Treat them as untested.
 
@@ -162,6 +162,8 @@ Do **not** read the catalog as "everything is supported."
 | 1.20.5 / 1.20.6 | 766 | yes | DIRECT codec; translated path from 765 is PARTIAL |
 | 26.2 | 776 | yes | DIRECT / VERIFIED — the official 26.2 client joined a real 26.2 server through Conduit and stood in the world, on the DIRECT path (`config/conduit-26.2.toml`) |
 | 26.3 | 777 | yes | DIRECT — table taken from Mojang's own 26.3 `--reports` (a delta on 776); a scripted 777 client joined, changed dimension and switched between two real 26.3 servers. Not yet exercised by the official 26.3 client |
+| 26.4 | 778 | yes | DIRECT — table taken from Mojang's own 26.4 `--reports` (a delta on 777), with the new login: X25519 key exchange, connection options, compression from Login Acknowledged. A scripted client built on Mojang's own 26.4 network and key-exchange classes joined, online and offline, changed dimension and switched between two real 26.4 servers. Not yet exercised by the official 26.4 client itself |
+| 26.4.1 | 779 | yes | DIRECT — the same packet ids as 26.4; the same scripted run against two real 26.4.1 servers |
 
 ### Catalog releases (identity only unless codec listed above)
 
@@ -209,7 +211,7 @@ or `host` + `port`. Commands never print those addresses. At startup Conduit sta
 
 Lobby and survival are Paper 1.20.4 with **ViaVersion 5.11.0**, so a 26.2 client can join them on the **client's** protocol (776). Status ping still reports 765; that is the native server version, not a Conduit translator.
 
-Backend Set Compression is consumed by Conduit and never forwarded to the client: forwarding it caused 26.2 vanilla `DataFormatException: incorrect header check`. The client link is compressed separately, by Conduit's own Set Compression sent just before the client's Login Success, at `listener.compression-threshold` (default 256, `-1` for off; 1.7 clients have no compression). Conduit unwraps compressed backend frames and re-compresses what it sends each client.
+Backend Set Compression is consumed by Conduit and never forwarded to the client: forwarding it caused 26.2 vanilla `DataFormatException: incorrect header check`. The client link is compressed separately, by Conduit's own Set Compression sent just before the client's Login Success, at `listener.compression-threshold` (default 256, `-1` for off; 1.7 clients have no compression). From 26.4 the two ends start compressing at Login Acknowledged instead of at Set Compression, and only when Login Success says so; Conduit keeps what the backend sends in between until the client has acknowledged. Conduit unwraps compressed backend frames and re-compresses what it sends each client.
 
 ## Authentication
 
@@ -244,7 +246,8 @@ there is no setting that refuses transfers, but a `PlayerPreLoginEvent` listener
 refuses transfers by default. `Player.transferred()` says how a player arrived, and
 `Player.transferToHost(host, port)` sends a 1.20.5+ player elsewhere with a Transfer packet (false for an
 older client). Every Transfer -- a plugin's, or one the backend sends -- fires `PlayerTransferEvent`
-first, which can cancel it or change the address. A 1.20.4 or older handshake with intent 3 is
+first, which can cancel it or change the address. The properties a 26.4+ backend sends with a Transfer stay
+with it, whatever the address becomes; a plugin's own carries none. A 1.20.4 or older handshake with intent 3 is
 malformed and closed, as before.
 
 ### Online
@@ -261,6 +264,11 @@ Login Start
   → modern forwarding includes the same property list
   → Login Success and player-info ADD_PLAYER for this UUID are filled if the backend omitted textures
 ```
+
+A 26.4+ client is sent an X25519 public key instead of an RSA one, and answers with its own and an
+HMAC-SHA256 signature over the login's details; the AES keys of the two directions and the session
+id that takes the server hash's place are derived from what the two agree on. Encryption starts
+after an exchange of Apply Options and Options Applied, which are still in plaintext.
 
 Login Start UUID is **not** authoritative in online mode. Failures disconnect the client;
 there is no silent fallback to offline identity. Mojang authentication is not repeated when
@@ -681,6 +689,8 @@ Once the client has entered Minecraft's configuration phase for a switch, some f
 | 1.20.5 (766) | 1.20.5 (766) | DIRECT | Codec present; unit-tested |
 | 26.2 (776) | 26.2 (776) | DIRECT | Tested |
 | 26.3 (777) | 26.3 (777) | DIRECT | Scripted client |
+| 26.4 (778) | 26.4 (778) | DIRECT | Scripted client |
+| 26.4.1 (779) | 26.4.1 (779) | DIRECT | Scripted client |
 | 1.20.1 (763) | 1.20.1 (763) | DIRECT | Codec present; limited testing |
 | 765 ↔ 766 | login/config/control | TRANSLATED (PARTIAL) | Semantic codec + golden unit tests; **NOT REAL-CLIENT VERIFIED** |
 | 765 ↔ 776 | — | UNSUPPORTED in Conduit | Needs backend ViaVersion or a future translator |
@@ -1029,15 +1039,15 @@ public final class ExamplePlugin extends ConduitPlugin {
 }
 ```
 
-To compile a plugin, `./scripts/api-jar.ps1` builds `build/conduit-api-1.0.4.jar` (the version is
+To compile a plugin, `./scripts/api-jar.ps1` builds `build/conduit-api-1.0.5.jar` (the version is
 `Conduit.VERSION`) and its `-sources.jar`: the `gg.tame.conduit.api` classes and nothing else. Then:
 
 ```powershell
-javac --release 21 -cp build/conduit-api-1.0.4.jar -d classes src/com/example/ExamplePlugin.java
+javac --release 21 -cp build/conduit-api-1.0.5.jar -d classes src/com/example/ExamplePlugin.java
 jar --create --file plugins/example.jar conduit-plugin.yml -C classes .
 ```
 
-With Gradle: `compileOnly(files("path/to/conduit-api-1.0.4.jar"))`. The proxy provides the API at run time,
+With Gradle: `compileOnly(files("path/to/conduit-api-1.0.5.jar"))`. The proxy provides the API at run time,
 so do not ship it inside the plugin. Use `gg.tame.conduit.api` only: the rest of Conduit (`session`,
 `network`, `protocol` and so on) is internal and changes without notice. `ApiBoundaryTests` checks that the
 API compiles on its own and that this example loads.
